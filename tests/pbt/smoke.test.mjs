@@ -54,6 +54,37 @@ test('css/styles.css contains key selectors', () => {
   assert(css.includes('rain-word'), 'Missing rain-word animation');
 });
 
+test('.card .definition preserves line breaks and is left-aligned', () => {
+  const css = readFileSync(join(DIR, 'css', 'styles.css'), 'utf8');
+  const rule = css.match(/\.card \.definition\s*\{([^}]*)\}/);
+  assert(rule, 'Missing .card .definition rule');
+  assert(/white-space:\s*pre-wrap/.test(rule[1]), '.card .definition missing white-space: pre-wrap');
+  assert(/text-align:\s*left/.test(rule[1]), '.card .definition missing text-align: left');
+});
+
+test('Writing-mode definition reveal preserves line breaks and is left-aligned', () => {
+  const reviewJs = readFileSync(join(DIR, 'js', 'review.js'), 'utf8');
+  const line = reviewJs.split('\n').find(l => l.includes('writing-def-display') && l.includes('style='));
+  assert(line, 'Missing writing-def-display element');
+  assert(line.includes('white-space:pre-wrap'), 'writing-def-display missing white-space:pre-wrap');
+  assert(line.includes('text-align:left'), 'writing-def-display missing text-align:left');
+});
+
+test('Makefile archive target builds outside the project dir and always rebuilds', () => {
+  const mk = readFileSync(join(DIR, 'Makefile'), 'utf8');
+  const archiveBlock = mk.split(/\n(?=[a-z]+:)/).find(b => b.startsWith('archive:'));
+  assert(archiveBlock, 'Missing archive target');
+  assert(archiveBlock.includes('mktemp'), 'archive must build into a temp dir');
+  assert(archiveBlock.includes('/tmp/'), 'archive temp dir must be under /tmp');
+  assert(archiveBlock.includes('mv '), 'archive must move the finished tarball into place');
+  assert(!/^\$\(ARCHIVE\):/m.test(mk), 'archive must not be a file target (causes stale no-op builds)');
+});
+
+test('Definition text is HTML-escaped in review rendering', () => {
+  const reviewJs = readFileSync(join(DIR, 'js', 'review.js'), 'utf8');
+  assert(!/\+ \(w\.def \|\| ''\) \+/.test(reviewJs), 'review.js interpolates raw w.def into HTML');
+});
+
 const html = readFileSync(join(DIR, 'index.html'), 'utf8');
 
 test('index.html has no inline <style> blocks', () => {

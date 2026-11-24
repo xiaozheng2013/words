@@ -9,10 +9,15 @@ EXCLUDES := --exclude='node_modules' \
 
 .PHONY: archive clean
 
-archive: $(ARCHIVE)
-
-$(ARCHIVE):
-	tar czf $(ARCHIVE) $(EXCLUDES) -C .. $(notdir $(CURDIR))
+# Always rebuild. The archive is written to a temp dir OUTSIDE the project and
+# moved into place, because writing it inside the directory being packed makes
+# tar fail with "file changed as we read it".
+archive:
+	@tmpdir=$$(mktemp -d /tmp/$(PROJECT_NAME).XXXXXX) && \
+	tar czf "$$tmpdir/$(ARCHIVE)" $(EXCLUDES) -C .. $(notdir $(CURDIR)) && \
+	mv "$$tmpdir/$(ARCHIVE)" "$(ARCHIVE)" && \
+	rm -rf "$$tmpdir" && \
+	echo "Built $(ARCHIVE)"
 
 clean:
 	rm -f $(ARCHIVE)

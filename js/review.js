@@ -103,7 +103,7 @@ window.renderWritingReveal = function (w, correct) {
     '<div style="width:100%">' +
       '<div style="font-size:1.6rem;font-weight:700;color:' + color + ';margin-bottom:0.3rem">' + icon + ' ' + w.word + '</div>' +
       speakBtn(w.word) +
-      '<div id="writing-def-display" style="color:#475569;margin-top:0.5rem;font-size:1rem">' + (w.def || '') + '</div>' +
+      '<div id="writing-def-display" style="color:#475569;margin-top:0.5rem;font-size:1rem;text-align:left;white-space:pre-wrap">' + escapedDef + '</div>' +
       '<button id="writing-edit-def-btn" onclick="startWritingDefEdit()" style="margin-top:0.4rem;padding:0.25rem 0.6rem;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:5px;font-size:0.8rem;cursor:pointer">✏️ Edit definition</button>' +
       '<div id="writing-def-edit" style="display:none;margin-top:0.5rem;width:100%">' +
         '<textarea id="writing-def-input" style="width:100%;min-height:60px;padding:0.5rem;border:1px solid #cbd5e1;border-radius:6px;font-size:0.9rem;resize:vertical">' + escapedDef + '</textarea>' +
@@ -176,7 +176,7 @@ window.flipCard = function () {
     var escapedDef = (w.def || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     document.getElementById('card-content').innerHTML =
       '<div><div class="word">' + w.word + '</div>' + speakBtn(w.word) +
-      '<div class="definition" id="review-def-display">' + (w.def || '') + '</div>' +
+      '<div class="definition" id="review-def-display">' + escapedDef + '</div>' +
       '<button id="review-edit-def-btn" onclick="event.stopPropagation();startReviewDefEdit()" style="margin-top:0.5rem;padding:0.25rem 0.6rem;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:5px;font-size:0.8rem;cursor:pointer">✏️ Edit definition</button>' +
       '<div id="review-def-edit" style="display:none;margin-top:0.5rem;width:100%">' +
         '<textarea id="review-def-input" style="width:100%;min-height:60px;padding:0.5rem;border:1px solid #cbd5e1;border-radius:6px;font-size:0.9rem;resize:vertical" onclick="event.stopPropagation()">' + escapedDef + '</textarea>' +
