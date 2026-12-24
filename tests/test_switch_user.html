@@ -39,7 +39,7 @@
       win.selectUser('Alice');
 
       // Simulate navigating to 'My Words' tab
-      const listBtn = Array.from(doc.querySelectorAll('nav button')).find(b => b.textContent.trim() === 'My Words');
+      const listBtn = doc.querySelector('nav button[onclick="showView(\'list\')"]');
       listBtn.click();
 
       // Verify 'My Words' is active before switch
@@ -57,7 +57,7 @@
       assert('My Words view is NOT active after selecting new user', !doc.getElementById('view-list').classList.contains('active'));
 
       // Stats nav button should be active
-      const statsBtn = Array.from(doc.querySelectorAll('nav button')).find(b => b.textContent.trim() === 'Stats');
+      const statsBtn = doc.querySelector('nav button[onclick="showView(\'stats\')"]');
       assert('Stats nav button is highlighted after selecting new user', statsBtn && statsBtn.classList.contains('active'));
     });
   </script>

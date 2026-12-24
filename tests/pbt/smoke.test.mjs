@@ -111,6 +111,29 @@ test('index.html references css/styles.css', () => {
   assert(html.includes('href="css/styles.css"'), 'Missing stylesheet link');
 });
 
+test('index.html nav is a bottom tab bar with exactly 4 view tabs', () => {
+  const navBlock = html.match(/<nav>[\s\S]*?<\/nav>/);
+  assert(navBlock, 'Missing <nav> block');
+  const tabs = [...navBlock[0].matchAll(/showView\('(\w+)'\)/g)].map(m => m[1]);
+  assert(tabs.join(',') === 'stats,review,list,add',
+    `Expected tabs stats,review,list,add — found: ${tabs.join(',') || 'none'}`);
+});
+
+test('index.html header exposes user chip and settings icon', () => {
+  assert(html.includes('id="app-header"'), 'Missing #app-header');
+  assert(html.includes('id="current-user-label"'), 'Missing #current-user-label');
+  assert(/onclick="switchUser\(\)"/.test(html), 'Missing switchUser() control in header');
+  assert(/onclick="showView\('settings'\)"/.test(html), 'Missing settings control in header');
+});
+
+test('Due Today stat box is wired to startReviewFromStats()', () => {
+  assert(/stat-box due-box" onclick="startReviewFromStats\(\)"/.test(html),
+    'Due Today box missing due-box class + onclick');
+  const uiJs = readFileSync(join(DIR, 'js', 'ui.js'), 'utf8');
+  assert(/window\.startReviewFromStats\s*=/.test(uiJs), 'Missing window.startReviewFromStats in ui.js');
+  assert(uiJs.includes("getElementById('view-review')"), 'startReviewFromStats must activate #view-review');
+});
+
 test('Script tags appear in correct dependency order', () => {
   const scriptMatches = [...html.matchAll(/src="js\/([^"]+)"/g)].map(m => m[1]);
   assert(scriptMatches.length === expectedJsFiles.length,
@@ -190,7 +213,7 @@ test('All JS modules expose functions via window object', () => {
     'renderStats', 'resetProgress', 'deleteAllWords',
     'getMWKey', 'saveMWKey',
     'downloadWords', 'restoreWords',
-    'showView', 'renderList'
+    'showView', 'renderList', 'startReviewFromStats'
   ];
 
   const missing = requiredGlobals.filter(fn => {

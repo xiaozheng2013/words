@@ -16,7 +16,7 @@ manifest.json     PWA manifest
 css/styles.css    all styles
 js/               12 plain-script modules attached to window
 docs/             SPEC.md, BUGFIX_LOG.md, RELEASE.md, USER_GUIDE.md,
-                  MODULARIZATION_STATUS.md, IPHONE_INSTALL.md
+                  MODULARIZATION_STATUS.md, IPHONE_INSTALL.md, TEST_GUIDE.md
 tests/*.html      Puppeteer browser suites
 tests/pbt/*.mjs   Node property-based + smoke suites
 run_tests.mjs     browser suite runner (serves repo root)

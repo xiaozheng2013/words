@@ -38,6 +38,7 @@ async function runTestPage(url, expectedCount) {
 
 const suites = [
   { file: 'tests/test_switch_user.html',    count: 5 },
+  { file: 'tests/test_nav_review.html',     count: 8 },
   { file: 'tests/test_bulk_add.html',       count: 11 },
   { file: 'tests/test_pwa.html',            count: 11 },
   { file: 'tests/test_export_import.html',  count: 7 },

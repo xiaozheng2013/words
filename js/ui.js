@@ -16,6 +16,17 @@ window.showView = function (name) {
   }
 };
 
+// Programmatic switch to the Review view (used by the tappable "Due Today" stat box).
+// Follows the selectUser() precedent: resets active classes directly instead of calling
+// showView(), which relies on the implicit `event` global from inline handlers.
+window.startReviewFromStats = function () {
+  document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.remove('active'); });
+  document.getElementById('view-review').classList.add('active');
+  document.querySelector('nav button[onclick="showView(\'review\')"]').classList.add('active');
+  startSession();
+};
+
 window.renderList = function () {
   var el = document.getElementById('word-list');
   if (!words.length) { el.innerHTML = '<p style="color:#64748b;text-align:center">No words yet.</p>'; return; }

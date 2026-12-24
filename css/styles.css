@@ -1,10 +1,23 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: sans-serif; background: #f0f4f8; color: #333; display: flex; flex-direction: column; align-items: center; padding: 2rem; min-height: 100vh; }
+body { font-family: sans-serif; background: #f0f4f8; color: #333; display: flex; flex-direction: column; align-items: center; padding: 2rem; padding-bottom: calc(5rem + env(safe-area-inset-bottom)); min-height: 100vh; }
 h1 { margin-bottom: 1.5rem; font-size: 1.8rem; }
 
-nav { display: flex; gap: 1rem; margin-bottom: 2rem; }
-nav button { padding: 0.5rem 1.2rem; border: none; border-radius: 6px; cursor: pointer; background: #cbd5e1; font-size: 1rem; }
-nav button.active { background: #3b82f6; color: white; }
+/* App header */
+#app-header { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 1rem; }
+#app-header h1 { font-size: 1.1rem; margin-bottom: 0; }
+.header-actions { display: flex; align-items: center; gap: 0.5rem; }
+.user-chip { padding: 0.3rem 0.7rem; background: white; border: 1px solid #e2e8f0; border-radius: 99px; font-size: 0.85rem; color: #64748b; cursor: pointer; }
+.user-chip:hover { border-color: #3b82f6; color: #3b82f6; }
+.icon-btn { background: none; border: none; font-size: 1.2rem; cursor: pointer; padding: 0.3rem; border-radius: 6px; color: #64748b; }
+.icon-btn:hover { background: #f1f5f9; }
+
+/* Bottom tab bar */
+nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 520px; display: flex; gap: 0; margin-bottom: 0; background: white; border-top: 1px solid #e2e8f0; box-shadow: 0 -1px 4px rgba(0,0,0,0.06); padding-bottom: env(safe-area-inset-bottom); z-index: 100; }
+nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.5rem 0.25rem; border: none; border-radius: 0; cursor: pointer; background: none; font-size: 1rem; color: #64748b; }
+nav button.active { background: none; color: #3b82f6; font-weight: 600; }
+nav button span { pointer-events: none; } /* keep event.target = the button for showView() */
+.tab-icon { font-size: 1.3rem; line-height: 1.2; }
+.tab-label { font-size: 0.7rem; }
 
 .view { display: none; width: 100%; max-width: 520px; }
 .view.active { display: block; }
@@ -57,6 +70,9 @@ nav button.active { background: #3b82f6; color: white; }
 .stat-row .stat-box { flex: 1; }
 .progress-bar-wrap { background: #e2e8f0; border-radius: 99px; height: 12px; overflow: hidden; margin-top: 0.5rem; }
 .progress-bar { height: 100%; background: #3b82f6; border-radius: 99px; transition: width 0.4s; }
+.due-box { cursor: pointer; transition: box-shadow 0.2s; }
+.due-box:hover { box-shadow: 0 2px 8px rgba(59,130,246,0.3); }
+.due-cta { display: block; font-size: 0.7rem; color: #3b82f6; font-weight: 600; margin-top: 0.15rem; }
 #reset-btn { margin-top: 1rem; padding: 0.5rem 1rem; background: #fee2e2; color: #ef4444; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem; }
 #reset-btn:hover { background: #fecaca; }
 

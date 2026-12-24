@@ -13,7 +13,7 @@ The app supports multiple independent users on the same device.
 - On load, a **User Selection screen** is shown before the main app.
 - Users can be created (unique name required) or deleted (with confirmation; deletes all their data).
 - Selecting a user loads their personal word list, enters the main app, and always lands on the **Stats** view regardless of which view was previously active.
-- A **Switch User** button in the nav bar returns to the User Selection screen.
+- A **Switch User** control (the 👤 user chip in the app header) returns to the User Selection screen.
 - Each user's data is stored under a separate `localStorage` key: `wm_words_<username>`.
 - The user list is stored under `wm_users` in `localStorage`.
 - **Legacy migration**: if a `wm_words` key exists from a single-user version, it is automatically migrated to a user named `default` on first load.
@@ -75,7 +75,7 @@ known      = (interval >= 21)
 
 ## Views / Screens
 
-The app has four screens. Only one is visible at a time. The default screen on load is **Stats**.
+The app has five screens. Only one is visible at a time. The default screen on load is **Stats**. Stats, Review, My Words, and Add Word are primary tabs in the bottom tab bar; Settings is opened from the ⚙️ icon in the header.
 
 | Screen    | Description                                      | Side effect on open              |
 |-----------|--------------------------------------------------|----------------------------------|
@@ -169,6 +169,8 @@ The app has four screens. Only one is visible at a time. The default screen on l
 | Mastery %       | `mature / total × 100`, displayed as percentage + progress bar |
 | Next Review     | Earliest `nextReview` date that is in the future         |
 
+- The **Due Today** box is tappable: tapping it switches to the Review view and starts a new session (due cards only), as a one-tap shortcut into the core loop.
+
 ### 8. Settings — Merriam-Webster API Key
 - A text input accepts the user's Merriam-Webster Collegiate Dictionary API key.
 - Saving writes the key to `localStorage` under `mw_api_key` (global, not per-user).
@@ -190,7 +192,8 @@ The app has four screens. Only one is visible at a time. The default screen on l
 ## UI Layout
 
 - Single-column centered layout with a maximum content width of ~520px.
-- Navigation bar at the top with one button per screen; the active screen's button is visually highlighted.
+- A slim header at the top shows the app title on the left and, on the right, the current user as a tappable 👤 chip (switch user) plus a ⚙️ icon that opens Settings.
+- A fixed bottom tab bar (within the same ~520px column) holds one tab per primary screen — Stats, Review, My Words, Add Word — each with an emoji icon and label; the active screen's tab is highlighted in the primary blue. The tab bar pads for the iPhone safe area, and the page body reserves bottom space so content is never hidden behind it.
 - Color conventions:
   - Primary action: blue
   - Destructive / error: red

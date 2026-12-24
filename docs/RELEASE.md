@@ -2,6 +2,18 @@
 
 ---
 
+## v1.5.0 — Mobile Navigation Redesign
+
+### Summary
+Redesigns the app shell for mobile: a slim header and a fixed bottom tab bar replace the six-button top navigation row, and the "Due Today" stat becomes a one-tap shortcut into a review session.
+
+### New Features
+- **Bottom tab bar** — Stats, Review, My Words, and Add Word are now fixed tabs at the bottom of the screen (thumb-friendly on phones), each with an emoji icon and label; the active tab is highlighted in blue. The bar respects the iPhone safe area.
+- **Slim header** — compact title bar with the current user shown as a tappable 👤 chip (switch user) and a ⚙️ icon that opens Settings, reclaiming vertical space on every screen.
+- **Tap "Due Today" to review** — tapping the Due Today box on the Stats screen jumps straight into a review session of due cards.
+
+---
+
 ## v1.4.1 — Definition Editor Fix
 
 ### Summary

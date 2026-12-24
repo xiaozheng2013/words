@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test: Due Today Tap-Through Starts Review</title>
+  <style>
+    body { font-family: sans-serif; padding: 2rem; }
+    .pass { color: green; } .fail { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Test: Due Today Tap-Through Starts Review</h2>
+  <ul id="results"></ul>
+
+  <!-- Embed the app in a hidden iframe -->
+  <iframe id="app" src="../index.html" style="display:none" width="600" height="800"></iframe>
+
+  <script>
+    const results = document.getElementById('results');
+
+    function assert(desc, condition) {
+      const li = document.createElement('li');
+      li.className = condition ? 'pass' : 'fail';
+      li.textContent = (condition ? '✅ PASS' : '❌ FAIL') + ': ' + desc;
+      results.appendChild(li);
+    }
+
+    document.getElementById('app').addEventListener('load', function onLoad() {
+      const win = document.getElementById('app').contentWindow;
+      const doc = document.getElementById('app').contentDocument;
+
+      // Setup: one user with one due word and one future word
+      const today = new Date().setHours(0, 0, 0, 0);
+      win.localStorage.setItem('wm_users', JSON.stringify(['Alice']));
+      win.localStorage.setItem('wm_words_Alice', JSON.stringify([
+        { word: 'apple', def: 'a fruit', known: false, interval: 0, easeFactor: 2.5, nextReview: today },
+        { word: 'banana', def: 'another fruit', known: false, interval: 4, easeFactor: 2.5, nextReview: today + 4 * 86400000 }
+      ]));
+
+      win.selectUser('Alice');
+
+      // Sanity: landing on Stats, tab bar has exactly 4 tabs
+      assert('Stats view is active after selecting user', doc.getElementById('view-stats').classList.contains('active'));
+      assert('Tab bar has exactly 4 buttons', doc.querySelectorAll('nav button').length === 4);
+
+      // The Due Today box is the tap-through entry point
+      const dueBox = doc.querySelector('.due-box');
+      assert('Due Today box exists in Stats view', !!dueBox);
+      dueBox.click();
+
+      // After tapping: review session starts, tabs and views update
+      assert('Review view is active after tapping Due Today', doc.getElementById('view-review').classList.contains('active'));
+      assert('Stats view is NOT active after tapping Due Today', !doc.getElementById('view-stats').classList.contains('active'));
+
+      const reviewBtn = doc.querySelector('nav button[onclick="showView(\'review\')"]');
+      assert('Review tab is highlighted after tap-through', reviewBtn && reviewBtn.classList.contains('active'));
+
+      // Session contains only the due card (1 of 1), card content rendered
+      assert('Session progress shows 1 / 1 (due cards only)', doc.getElementById('progress-text').textContent.trim() === '1 / 1');
+      assert('Flashcard content is rendered', doc.getElementById('card-content').textContent.includes('apple'));
+    });
+  </script>
+</body>
+</html>
