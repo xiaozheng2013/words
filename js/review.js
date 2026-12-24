@@ -105,11 +105,13 @@ window.renderWritingReveal = function (w, correct) {
       speakBtn(w.word) +
       '<div id="writing-def-display" style="color:#475569;margin-top:0.5rem;font-size:1rem;text-align:left;white-space:pre-wrap">' + escapedDef + '</div>' +
       '<button id="writing-edit-def-btn" onclick="startWritingDefEdit()" style="margin-top:0.4rem;padding:0.25rem 0.6rem;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:5px;font-size:0.8rem;cursor:pointer">✏️ Edit definition</button>' +
+      '<button id="writing-ask-ai-btn" onclick="askAI(this)" style="margin-top:0.4rem;margin-left:0.4rem;padding:0.25rem 0.6rem;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:5px;font-size:0.8rem;cursor:pointer">✨ Ask AI</button>' +
       '<div id="writing-def-edit" style="display:none;margin-top:0.5rem;width:100%">' +
         '<textarea id="writing-def-input" style="width:100%;min-height:60px;padding:0.5rem;border:1px solid #cbd5e1;border-radius:6px;font-size:1rem;resize:vertical" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,window.innerHeight*0.5)+\'px\'">' + escapedDef + '</textarea>' +
         '<div style="display:flex;gap:0.4rem;margin-top:0.4rem">' +
           '<button onclick="saveWritingDef()" style="padding:0.3rem 0.8rem;background:#22c55e;color:white;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">Save</button>' +
           '<button onclick="cancelWritingDefEdit()" style="padding:0.3rem 0.8rem;background:#e2e8f0;color:#475569;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">Cancel</button>' +
+          '<button onclick="pasteDefFromClipboard(\'writing-def-input\', this)" style="padding:0.3rem 0.8rem;background:#e0f2fe;color:#0369a1;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">📋 Paste</button>' +
         '</div>' +
       '</div>' +
       '<button onclick="advanceWriting()" style="margin-top:1rem;padding:0.5rem 1.2rem;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:1rem;cursor:pointer">Next →</button>' +
@@ -186,11 +188,13 @@ window.flipCard = function () {
       '<div><div class="word">' + w.word + '</div>' + speakBtn(w.word) +
       '<div class="definition" id="review-def-display">' + escapedDef + '</div>' +
       '<button id="review-edit-def-btn" onclick="event.stopPropagation();startReviewDefEdit()" style="margin-top:0.5rem;padding:0.25rem 0.6rem;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:5px;font-size:0.8rem;cursor:pointer">✏️ Edit definition</button>' +
+      '<button id="review-ask-ai-btn" onclick="event.stopPropagation();askAI(this)" style="margin-top:0.5rem;margin-left:0.4rem;padding:0.25rem 0.6rem;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:5px;font-size:0.8rem;cursor:pointer">✨ Ask AI</button>' +
       '<div id="review-def-edit" style="display:none;margin-top:0.5rem;width:100%">' +
         '<textarea id="review-def-input" style="width:100%;min-height:60px;padding:0.5rem;border:1px solid #cbd5e1;border-radius:6px;font-size:1rem;resize:vertical" onclick="event.stopPropagation()" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,window.innerHeight*0.5)+\'px\'">' + escapedDef + '</textarea>' +
         '<div style="display:flex;gap:0.4rem;margin-top:0.4rem">' +
           '<button onclick="event.stopPropagation();saveReviewDef()" style="padding:0.3rem 0.8rem;background:#22c55e;color:white;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">Save</button>' +
           '<button onclick="event.stopPropagation();cancelReviewDefEdit()" style="padding:0.3rem 0.8rem;background:#e2e8f0;color:#475569;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">Cancel</button>' +
+          '<button onclick="event.stopPropagation();pasteDefFromClipboard(\'review-def-input\', this)" style="padding:0.3rem 0.8rem;background:#e0f2fe;color:#0369a1;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">📋 Paste</button>' +
         '</div>' +
       '</div>' +
       '</div>';
@@ -225,6 +229,79 @@ window.saveReviewDef = function () {
   save();
   document.getElementById('review-def-display').textContent = newDef;
   cancelReviewDefEdit();
+};
+
+// --- Ask AI + clipboard paste (review-time definition research) ---
+
+function buildAIPrompt(word) {
+  return 'Explain the English word "' + word + '" for a vocabulary learner. ' +
+    'Give: 1) a concise definition, 2) two example sentences, ' +
+    '3) common collocations, 4) synonyms. Keep it compact.';
+}
+
+function legacyCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function copyTextToClipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(
+      function () { return true; },
+      function () { return legacyCopy(text); }
+    );
+  }
+  return Promise.resolve(legacyCopy(text));
+}
+
+function flashBtn(btn, text) {
+  if (!btn) return;
+  var orig = btn.dataset.origLabel || btn.textContent;
+  btn.dataset.origLabel = orig;
+  btn.textContent = text;
+  setTimeout(function () { if (btn.isConnected) btn.textContent = orig; }, 2000);
+}
+
+window.askAI = function (btn) {
+  var w = session[sessionIdx];
+  if (!w) return;
+  var prompt = buildAIPrompt(w.word);
+  // window.open must stay synchronous with the click to survive popup blockers
+  window.open('https://chatgpt.com/?q=' + encodeURIComponent(prompt), '_blank');
+  copyTextToClipboard(prompt).then(function (ok) {
+    flashBtn(btn, ok ? '✓ Prompt copied' : '⚠ Copy failed');
+  });
+};
+
+window.pasteDefFromClipboard = function (targetId, btn) {
+  var ta = document.getElementById(targetId);
+  if (!ta) return;
+  if (!(navigator.clipboard && navigator.clipboard.readText)) {
+    ta.focus();
+    flashBtn(btn, '⚠ Paste manually');
+    return;
+  }
+  navigator.clipboard.readText().then(function (text) {
+    text = (text || '').trim();
+    if (!text) { flashBtn(btn, '⚠ Clipboard empty'); return; }
+    // Append below the existing definition so dictionary text is preserved
+    ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' + text : text;
+    // Reuse the textarea's own autogrow oninput handler to resize
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    ta.focus();
+    flashBtn(btn, '✓ Pasted');
+  }, function () {
+    ta.focus();
+    flashBtn(btn, '⚠ Clipboard blocked');
+  });
 };
 
 window.markCard = function (known) {

@@ -226,6 +226,7 @@ test('All JS modules expose functions via window object', () => {
     'renderUserList', 'createUser', 'deleteUser', 'selectUser', 'switchUser',
     'addWord', 'bulkAdd', 'fetchDefinition', 'importFile', 'deleteWord',
     'setReviewMode', 'startSession', 'showCard', 'flipCard', 'markCard',
+    'askAI', 'pasteDefFromClipboard',
     'renderStats', 'resetProgress', 'deleteAllWords',
     'getMWKey', 'saveMWKey',
     'downloadWords', 'restoreWords',

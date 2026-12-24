@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test: Ask AI + Clipboard Paste</title>
+  <style>
+    body { font-family: sans-serif; padding: 2rem; }
+    .pass { color: green; } .fail { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Test: Ask AI Button + Clipboard Paste in Review</h2>
+  <ul id="results"></ul>
+
+  <iframe id="app" src="../index.html" style="position:absolute;left:-10000px;top:0" width="700" height="900"></iframe>
+
+  <script>
+    const results = document.getElementById('results');
+
+    function assert(desc, condition) {
+      const li = document.createElement('li');
+      li.className = condition ? 'pass' : 'fail';
+      li.textContent = (condition ? '✅ PASS' : '❌ FAIL') + ': ' + desc;
+      results.appendChild(li);
+    }
+
+    document.getElementById('app').addEventListener('load', async function () {
+      const win = document.getElementById('app').contentWindow;
+      const doc = document.getElementById('app').contentDocument;
+
+      const today = new Date().setHours(0, 0, 0, 0);
+      win.localStorage.clear();
+      win.localStorage.setItem('wm_users', JSON.stringify(['Alice']));
+      win.localStorage.setItem('wm_words_Alice', JSON.stringify([
+        { word: 'ephemeral', def: 'lasting a very short time', known: false,
+          interval: 0, easeFactor: 2.5, nextReview: today }
+      ]));
+
+      // Stub browser integrations: popup window + clipboard
+      let openedUrl = null;
+      win.open = function (url) { openedUrl = url; return null; };
+      const written = [];
+      let readResult = '';
+      if (!win.navigator.clipboard) {
+        Object.defineProperty(win.navigator, 'clipboard', { value: {}, configurable: true });
+      }
+      win.navigator.clipboard.writeText = function (t) { written.push(t); return Promise.resolve(); };
+      win.navigator.clipboard.readText = function () { return Promise.resolve(readResult); };
+
+      win.selectUser('Alice');
+      doc.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      doc.getElementById('view-review').classList.add('active');
+      win.setReviewMode('flashcard');
+
+      // --- Flashcard mode ---
+      win.flipCard();
+      const askBtn = doc.getElementById('review-ask-ai-btn');
+      assert('Ask AI button is shown on the definition side', !!askBtn);
+
+      askBtn.click();
+      await new Promise(r => setTimeout(r, 0));
+      assert('Ask AI opens ChatGPT with the word in the query',
+        !!openedUrl && openedUrl.indexOf('https://chatgpt.com/?q=') === 0 && openedUrl.indexOf('ephemeral') !== -1);
+      assert('Ask AI copies the prompt to the clipboard',
+        written.length === 1 && written[0].indexOf('ephemeral') !== -1);
+      assert('Ask AI button confirms the copy', askBtn.textContent === '✓ Prompt copied');
+      assert('Ask AI click does not flip the card',
+        !!doc.getElementById('review-def-display'));
+
+      win.startReviewDefEdit();
+      const pasteBtn = [...doc.querySelectorAll('#review-def-edit button')]
+        .find(b => b.textContent.includes('Paste'));
+      assert('Paste button is present in the flashcard editor', !!pasteBtn);
+
+      readResult = 'AI context: fleeting, transient';
+      pasteBtn.click();
+      await new Promise(r => setTimeout(r, 0));
+      const ta = doc.getElementById('review-def-input');
+      assert('Paste appends clipboard text after the existing definition',
+        ta.value === 'lasting a very short time\nAI context: fleeting, transient');
+      assert('Paste button confirms the paste', pasteBtn.textContent === '✓ Pasted');
+
+      ta.value = '';
+      readResult = '  padded AI note  ';
+      pasteBtn.click();
+      await new Promise(r => setTimeout(r, 0));
+      assert('Paste into an empty editor inserts trimmed clipboard text',
+        ta.value === 'padded AI note');
+
+      win.saveReviewDef();
+      assert('Pasted definition is saved to localStorage',
+        JSON.parse(win.localStorage.getItem('wm_words_Alice'))[0].def === 'padded AI note');
+
+      // --- Writing mode ---
+      win.setReviewMode('writing');
+      const input = doc.getElementById('writing-input');
+      input.value = 'ephemeral';
+      win.submitWriting();
+      assert('Ask AI button is shown on the writing-mode reveal',
+        !!doc.getElementById('writing-ask-ai-btn'));
+
+      win.startWritingDefEdit();
+      const wPasteBtn = [...doc.querySelectorAll('#writing-def-edit button')]
+        .find(b => b.textContent.includes('Paste'));
+      assert('Paste button is present in the writing-mode editor', !!wPasteBtn);
+
+      readResult = 'writing AI note';
+      wPasteBtn.click();
+      await new Promise(r => setTimeout(r, 0));
+      assert('Paste works in the writing-mode editor',
+        doc.getElementById('writing-def-input').value === 'padded AI note\nwriting AI note');
+    });
+  </script>
+</body>
+</html>

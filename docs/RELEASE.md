@@ -2,6 +2,17 @@
 
 ---
 
+## v1.6.0 — Ask AI & Clipboard Paste in Review
+
+### Summary
+Streamlines the "look up a word in ChatGPT, then bring the explanation back" workflow during review sessions: one tap builds and copies the prompt, and one tap pastes the answer into the definition editor.
+
+### New Features
+- **✨ Ask AI button** — shown on the flashcard definition side and the writing-mode reveal. Copies a pre-built vocabulary prompt for the current word (concise definition, example sentences, collocations, synonyms) to the clipboard and opens ChatGPT in a new tab with the prompt pre-filled. The clipboard copy makes the prompt available to any other AI app as well.
+- **📋 Paste button** — both review definition editors can pull text straight from the clipboard, appending it below the existing definition so dictionary text is preserved. Falls back to a manual-paste hint when the Clipboard API is unavailable (e.g. plain-HTTP serving).
+
+---
+
 ## v1.5.1 — Mobile Definition Editor Improvements
 
 ### Summary

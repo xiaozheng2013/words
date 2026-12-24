@@ -134,6 +134,8 @@ The app has five screens. Only one is visible at a time. The default screen on l
   - While the editor is open, the card does not flip: taps on the card (including the mouse-up that ends a textarea resize drag) are ignored, and `flipCard()` is a no-op.
   - Keyboard shortcuts are suppressed when focus is inside a `textarea`, `input`, or contenteditable element, so typing spaces or arrow keys edits text instead of flipping or rating the card.
   - Saving or cancelling closes the editor and restores normal flip behavior.
+- **Ask AI**: when the card is on the definition side, an "✨ Ask AI" button is shown next to "✏️ Edit definition". Tapping it copies a pre-built vocabulary prompt for the current word (concise definition, example sentences, collocations, synonyms) to the clipboard and opens ChatGPT (`https://chatgpt.com/?q=<prompt>`) in a new tab with the prompt pre-filled. The clipboard copy makes the same prompt available to any other AI app. The button briefly confirms the copy ("✓ Prompt copied") or warns if copying failed.
+- **Paste from clipboard**: the definition editor has a "📋 Paste" button that appends the clipboard's text (e.g. an AI-generated explanation) below the existing definition on a new line, then auto-resizes the editor. Appending preserves the existing dictionary text. The Clipboard API requires a secure context (HTTPS or localhost) and a user gesture; when it is unavailable or blocked, the button focuses the editor and asks the user to paste manually instead.
 
 #### Writing mode
 - The word is hidden. Only a 🔊 button and a text input are shown.
@@ -146,7 +148,7 @@ The app has five screens. Only one is visible at a time. The default screen on l
   - Correct on attempt 1: full "Know" — apply interval increase and `easeFactor += 0.1`.
   - Correct on attempt 2 or 3: partial "Know" — apply interval increase only, no `easeFactor` change.
 - **On 3rd wrong answer**: reveal the word (red) and definition, auto-apply "Don't Know" SM-2 rating, show "Next →".
-- **Edit definition**: on the reveal screen (after correct or incorrect answer), an "✏️ Edit definition" button allows inline editing of the definition with the same auto-expanding editor as flashcard mode. Changes are saved immediately.
+- **Edit definition**: on the reveal screen (after correct or incorrect answer), an "✏️ Edit definition" button allows inline editing of the definition with the same auto-expanding editor as flashcard mode. Changes are saved immediately. The reveal screen also shows the "✨ Ask AI" button (same behavior as flashcard mode), and the editor has the same "📋 Paste" button.
 - Every 10 correct answers (any attempt) within a session triggers the rain animation.
 - Keyboard shortcuts do not apply in writing mode (input field captures keystrokes).
 - If the word collection is empty or session is complete: same messages as flashcard mode.
@@ -230,7 +232,7 @@ The app ships as a PWA to support installation on mobile devices (including iPho
   - `apple-mobile-web-app-title` — sets the home screen label to `WordMem`.
   - `theme-color` — tints the browser UI on supported platforms.
 - The app must be served over HTTPS for PWA installation to work on iOS.
-- All functionality works offline except **Bulk Add with Auto-Fill**, which requires internet access to call the Free Dictionary API.
+- All functionality works offline except **Bulk Add with Auto-Fill** (dictionary APIs) and **Ask AI** (opens ChatGPT in a new tab), which require internet access.
 - See `IPHONE_INSTALL.md` for step-by-step installation instructions.
 
 ---
