@@ -165,8 +165,14 @@ window.advanceWriting = function () {
   showCard();
 };
 
+window.isDefEditOpen = function () {
+  var panel = document.getElementById('review-def-edit');
+  return !!panel && panel.style.display !== 'none';
+};
+
 window.flipCard = function () {
   if (reviewMode === 'writing') return;
+  if (isDefEditOpen()) return;
   if (sessionIdx >= session.length || !session.length) return;
   var w = session[sessionIdx];
 
@@ -229,6 +235,8 @@ window.markCard = function (known) {
 document.addEventListener('keydown', function (e) {
   if (!document.getElementById('view-review').classList.contains('active')) return;
   if (reviewMode === 'writing') return;
+  var t = e.target;
+  if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)) return;
   if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); flipCard(); }
   if (e.key === 'ArrowLeft') { e.preventDefault(); markCard(false); }
   if (e.key === 'ArrowRight') { e.preventDefault(); markCard(true); }

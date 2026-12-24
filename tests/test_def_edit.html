@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test: Definition Editor Stays Open</title>
+  <style>
+    body { font-family: sans-serif; padding: 2rem; }
+    .pass { color: green; } .fail { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Test: Definition Editor Survives Resize / Typing / Card Click</h2>
+  <ul id="results"></ul>
+
+  <iframe id="app" src="../index.html" style="display:none" width="700" height="900"></iframe>
+
+  <script>
+    const results = document.getElementById('results');
+
+    function assert(desc, condition) {
+      const li = document.createElement('li');
+      li.className = condition ? 'pass' : 'fail';
+      li.textContent = (condition ? '✅ PASS' : '❌ FAIL') + ': ' + desc;
+      results.appendChild(li);
+    }
+
+    document.getElementById('app').addEventListener('load', function () {
+      const win = document.getElementById('app').contentWindow;
+      const doc = document.getElementById('app').contentDocument;
+
+      const today = new Date().setHours(0, 0, 0, 0);
+      win.localStorage.clear();
+      win.localStorage.setItem('wm_users', JSON.stringify(['Alice']));
+      win.localStorage.setItem('wm_words_Alice', JSON.stringify([
+        { word: 'ephemeral', def: 'lasting a very short time', known: false,
+          interval: 0, easeFactor: 2.5, nextReview: today }
+      ]));
+
+      win.selectUser('Alice');
+      doc.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      doc.getElementById('view-review').classList.add('active');
+      win.setReviewMode('flashcard');
+
+      const editorOpen = () => {
+        const panel = doc.getElementById('review-def-edit');
+        return !!panel && panel.style.display !== 'none';
+      };
+      const textareaValue = () => {
+        const t = doc.getElementById('review-def-input');
+        return t ? t.value : null;
+      };
+
+      // Flip to the definition side and open the editor
+      win.flipCard();
+      assert('Definition side is shown after flip', !!doc.getElementById('review-def-display'));
+      win.startReviewDefEdit();
+      assert('Editor opens when Edit definition is tapped', editorOpen());
+
+      // A space keypress inside the textarea must not flip the card
+      const ta = doc.getElementById('review-def-input');
+      ta.focus();
+      ta.value = 'lasting';
+      const spaceEvt = new win.KeyboardEvent('keydown', {
+        key: ' ', bubbles: true, cancelable: true
+      });
+      ta.dispatchEvent(spaceEvt);
+      assert('Typing a space in the editor does not flip the card', editorOpen());
+      assert('Typed text is preserved after a space keypress', textareaValue() === 'lasting');
+
+      // Arrow keys inside the textarea must not flip or rate the card
+      ta.dispatchEvent(new win.KeyboardEvent('keydown', {
+        key: 'ArrowUp', bubbles: true, cancelable: true
+      }));
+      assert('Arrow key in the editor does not flip the card', editorOpen());
+
+      // A click that ends outside the textarea (e.g. finishing a resize drag)
+      // must not flip the card while the editor is open
+      const card = doc.getElementById('flashcard');
+      card.click();
+      assert('Clicking the card while editing keeps the editor open', editorOpen());
+
+      // flipCard() itself is a no-op while editing
+      win.flipCard();
+      assert('flipCard() is a no-op while the editor is open', editorOpen());
+
+      // Saving still works
+      ta.value = 'lasting a very short time (edited)';
+      win.saveReviewDef();
+      assert('Save closes the editor', !editorOpen());
+      const saved = doc.getElementById('review-def-display');
+      assert('Saved definition is rendered',
+        saved && saved.textContent === 'lasting a very short time (edited)');
+      assert('Saved definition is persisted to localStorage',
+        JSON.parse(win.localStorage.getItem('wm_words_Alice'))[0].def === 'lasting a very short time (edited)');
+
+      // After the editor closes, the card flips normally again
+      win.flipCard();
+      assert('Card flips normally once the editor is closed',
+        !!doc.querySelector('#card-content .hint'));
+    });
+  </script>
+</body>
+</html>

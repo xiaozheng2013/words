@@ -1,5 +1,17 @@
 # Release Notes
 
+---
+
+## v1.4.1 — Definition Editor Fix
+
+### Summary
+Fixes a bug where the inline definition editor on the flashcard closed itself, making definitions with spaces effectively impossible to edit.
+
+### New Features
+- **Editor stays open** — resizing the definition textarea or typing spaces/arrow keys no longer flips the card back. Normal flip behavior returns after Save or Cancel.
+
+---
+
 ## v1.4.0 — Review Enhancements
 
 ### Summary

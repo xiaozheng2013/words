@@ -131,6 +131,9 @@ The app has four screens. Only one is visible at a time. The default screen on l
 - Flipping: triggered by tapping/clicking the card, or via keyboard shortcut. Reveals the definition. Clicking/tapping again flips back to the word side (toggle behavior).
 - Rating: two options "Know" or "Don't Know", visible on both the word side and the definition side. Applies full SM-2 algorithm. Persists and advances to next card.
 - **Edit definition**: when the card is on the definition side, an "✏️ Edit definition" button is shown. Tapping it opens an inline textarea to modify the definition. Changes are saved immediately.
+  - While the editor is open, the card does not flip: taps on the card (including the mouse-up that ends a textarea resize drag) are ignored, and `flipCard()` is a no-op.
+  - Keyboard shortcuts are suppressed when focus is inside a `textarea`, `input`, or contenteditable element, so typing spaces or arrow keys edits text instead of flipping or rating the card.
+  - Saving or cancelling closes the editor and restores normal flip behavior.
 
 #### Writing mode
 - The word is hidden. Only a 🔊 button and a text input are shown.

@@ -80,6 +80,15 @@ test('Makefile archive target builds outside the project dir and always rebuilds
   assert(!/^\$\(ARCHIVE\):/m.test(mk), 'archive must not be a file target (causes stale no-op builds)');
 });
 
+test('flipCard and keydown handler ignore input fields and the open editor', () => {
+  const reviewJs = readFileSync(join(DIR, 'js', 'review.js'), 'utf8');
+  assert(/window\.isDefEditOpen\s*=/.test(reviewJs), 'Missing window.isDefEditOpen');
+  const flip = reviewJs.split('window.flipCard = function')[1] || '';
+  assert(flip.includes('isDefEditOpen()'), 'flipCard must bail out while the editor is open');
+  assert(/t\.tagName === 'TEXTAREA'/.test(reviewJs), 'keydown handler must ignore TEXTAREA targets');
+  assert(/t\.tagName === 'INPUT'/.test(reviewJs), 'keydown handler must ignore INPUT targets');
+});
+
 test('Definition text is HTML-escaped in review rendering', () => {
   const reviewJs = readFileSync(join(DIR, 'js', 'review.js'), 'utf8');
   assert(!/\+ \(w\.def \|\| ''\) \+/.test(reviewJs), 'review.js interpolates raw w.def into HTML');

@@ -21,3 +21,9 @@
 **File(s) affected:** Makefile, tests/pbt/smoke.test.mjs, .cursor/rules/60-archive-package.mdc
 **Description:** The `archive` target had the archive file as its target with no prerequisites, so `make` reported "Nothing to be done" and kept an old `wordMem.tar.gz`. When forced to rebuild, tar wrote the archive inside the directory it was packing and failed with "file changed as we read it".
 **Fix:** `archive` is now a phony target that builds into a temp dir under `/tmp` and then `mv`s the tarball into the project root, so it always rebuilds. A smoke test asserts this structure. The build process is documented in `.cursor/rules/60-archive-package.mdc`.
+
+## [2026-11-24] Definition editor closed itself on resize or when typing a space
+
+**File(s) affected:** js/review.js, docs/SPEC.md, tests/test_def_edit.html, run_tests.mjs, tests/pbt/smoke.test.mjs
+**Description:** While editing a definition on the flashcard, the editor closed and the card flipped back to the word side as soon as the user dragged the textarea's resize handle (the mouse-up landed on the card, firing its `onclick="flipCard()"`), and also whenever the user typed a space or pressed an arrow key (the global `keydown` handler treated them as flip shortcuts). Both made the definition effectively uneditable for multi-word text.
+**Fix:** Added `window.isDefEditOpen()` and made `flipCard()` return early while the inline editor is open. The global `keydown` handler now ignores events whose target is a `textarea`, `input`, or contenteditable element. Normal flipping resumes after Save or Cancel. Covered by `tests/test_def_edit.html` (11 assertions) and a smoke test.
