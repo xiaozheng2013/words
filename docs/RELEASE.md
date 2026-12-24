@@ -2,6 +2,17 @@
 
 ---
 
+## v1.5.1 — Mobile Definition Editor Improvements
+
+### Summary
+Makes definition editing usable on phones: the editor now expands automatically, since touch devices offer no manual resize handle.
+
+### New Features
+- **Auto-expanding editor** — all three definition editors (word list, flashcard review, writing-mode reveal) open already sized to fit the existing text and keep growing as you type, capped at ~50% of the screen height before scrolling internally.
+- **No more iOS focus zoom** — editor font size raised to 1rem (16px), so iOS no longer zooms the page when the field is tapped.
+
+---
+
 ## v1.5.0 — Mobile Navigation Redesign
 
 ### Summary

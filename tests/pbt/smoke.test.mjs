@@ -134,6 +134,22 @@ test('Due Today stat box is wired to startReviewFromStats()', () => {
   assert(uiJs.includes("getElementById('view-review')"), 'startReviewFromStats must activate #view-review');
 });
 
+test('Definition editors auto-expand and use 1rem font (mobile editing)', () => {
+  const uiJs = readFileSync(join(DIR, 'js', 'ui.js'), 'utf8');
+  const wordsJs = readFileSync(join(DIR, 'js', 'words.js'), 'utf8');
+  const reviewJs = readFileSync(join(DIR, 'js', 'review.js'), 'utf8');
+  const hook = 'oninput="this.style.height=';
+  assert(uiJs.includes(hook), 'word-list def textarea missing autogrow oninput');
+  assert(reviewJs.split(hook).length - 1 === 2,
+    'review.js must have 2 autogrow def textareas (flashcard + writing)');
+  const growOnOpen = 'style.height = Math.min(ta.scrollHeight';
+  assert(wordsJs.includes(growOnOpen), 'editDefinition must size the editor on open');
+  assert(reviewJs.split(growOnOpen).length - 1 === 2,
+    'review.js openers must size the editor on open (flashcard + writing)');
+  assert(!/font-size:0\.(85|9)rem;resize/.test(uiJs + reviewJs),
+    'def textareas must use font-size:1rem to avoid iOS focus zoom');
+});
+
 test('Script tags appear in correct dependency order', () => {
   const scriptMatches = [...html.matchAll(/src="js\/([^"]+)"/g)].map(m => m[1]);
   assert(scriptMatches.length === expectedJsFiles.length,

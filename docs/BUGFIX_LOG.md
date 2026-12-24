@@ -27,3 +27,9 @@
 **File(s) affected:** js/review.js, docs/SPEC.md, tests/test_def_edit.html, run_tests.mjs, tests/pbt/smoke.test.mjs
 **Description:** While editing a definition on the flashcard, the editor closed and the card flipped back to the word side as soon as the user dragged the textarea's resize handle (the mouse-up landed on the card, firing its `onclick="flipCard()"`), and also whenever the user typed a space or pressed an arrow key (the global `keydown` handler treated them as flip shortcuts). Both made the definition effectively uneditable for multi-word text.
 **Fix:** Added `window.isDefEditOpen()` and made `flipCard()` return early while the inline editor is open. The global `keydown` handler now ignores events whose target is a `textarea`, `input`, or contenteditable element. Normal flipping resumes after Save or Cancel. Covered by `tests/test_def_edit.html` (11 assertions) and a smoke test.
+
+## [2026-12-24] Definition editor cannot be enlarged on mobile
+
+**File(s) affected:** js/ui.js, js/review.js, js/words.js, tests/pbt/smoke.test.mjs, tests/test_def_edit.html, run_tests.mjs
+**Description:** On phones, the definition editor stayed stuck at about 3 lines: the `resize:vertical` drag handle is neither rendered nor touch-draggable on iOS Safari and Android Chrome, so there was no way to enlarge the box for longer definitions. The sub-16px editor font (0.85–0.9rem) also triggered iOS page zoom whenever the field was focused.
+**Fix:** All three definition editors (word list, flashcard review, writing-mode reveal) now open expanded to fit their content and auto-grow on input, capped at 50% of the viewport height; editor font raised to 1rem. Covered by 3 new assertions in `tests/test_def_edit.html` (count 11 → 14) and a smoke test.

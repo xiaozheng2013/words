@@ -130,7 +130,7 @@ The app has five screens. Only one is visible at a time. The default screen on l
 - If the session is complete: show a completion message and the next upcoming review date.
 - Flipping: triggered by tapping/clicking the card, or via keyboard shortcut. Reveals the definition. Clicking/tapping again flips back to the word side (toggle behavior).
 - Rating: two options "Know" or "Don't Know", visible on both the word side and the definition side. Applies full SM-2 algorithm. Persists and advances to next card.
-- **Edit definition**: when the card is on the definition side, an "✏️ Edit definition" button is shown. Tapping it opens an inline textarea to modify the definition. Changes are saved immediately.
+- **Edit definition**: when the card is on the definition side, an "✏️ Edit definition" button is shown. Tapping it opens an inline textarea to modify the definition. The editor opens expanded to fit the existing text and keeps growing as you type, capped at ~50% of the viewport height (manual resize handles are unavailable on touch devices). Changes are saved immediately.
   - While the editor is open, the card does not flip: taps on the card (including the mouse-up that ends a textarea resize drag) are ignored, and `flipCard()` is a no-op.
   - Keyboard shortcuts are suppressed when focus is inside a `textarea`, `input`, or contenteditable element, so typing spaces or arrow keys edits text instead of flipping or rating the card.
   - Saving or cancelling closes the editor and restores normal flip behavior.
@@ -146,14 +146,15 @@ The app has five screens. Only one is visible at a time. The default screen on l
   - Correct on attempt 1: full "Know" — apply interval increase and `easeFactor += 0.1`.
   - Correct on attempt 2 or 3: partial "Know" — apply interval increase only, no `easeFactor` change.
 - **On 3rd wrong answer**: reveal the word (red) and definition, auto-apply "Don't Know" SM-2 rating, show "Next →".
-- **Edit definition**: on the reveal screen (after correct or incorrect answer), an "✏️ Edit definition" button allows inline editing of the definition. Changes are saved immediately.
+- **Edit definition**: on the reveal screen (after correct or incorrect answer), an "✏️ Edit definition" button allows inline editing of the definition with the same auto-expanding editor as flashcard mode. Changes are saved immediately.
 - Every 10 correct answers (any attempt) within a session triggers the rain animation.
 - Keyboard shortcuts do not apply in writing mode (input field captures keystrokes).
 - If the word collection is empty or session is complete: same messages as flashcard mode.
 
 ### 4. Word List
 - Sorted by `nextReview` ascending (most overdue first).
-- Each entry shows: word, definition preview (truncated at 60 characters), a status badge, and a delete button.
+- Each entry shows: word, definition preview (truncated at 60 characters), a status badge, an edit button, and a delete button.
+- The ✏️ edit button opens an inline editor for the definition; like the review editors, it opens expanded to fit the text and grows while typing (capped at ~50% of the viewport height).
 - Status badges:
   - Mature — `interval >= 21`
   - Due — `nextReview <= today`

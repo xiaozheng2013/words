@@ -39,7 +39,7 @@ window.renderList = function () {
         '<span>' + w.word + '</span>' +
         '<small id="def-display-' + w.origIdx + '" style="display:block">' + displayDef + '</small>' +
         '<div id="def-edit-' + w.origIdx + '" style="display:none;margin-top:0.3rem">' +
-          '<textarea id="def-input-' + w.origIdx + '" style="width:100%;min-height:50px;padding:0.4rem;border:1px solid #cbd5e1;border-radius:4px;font-size:0.85rem;resize:vertical">' + escapedDef + '</textarea>' +
+          '<textarea id="def-input-' + w.origIdx + '" style="width:100%;min-height:50px;padding:0.4rem;border:1px solid #cbd5e1;border-radius:4px;font-size:1rem;resize:vertical" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,window.innerHeight*0.5)+\'px\'">' + escapedDef + '</textarea>' +
           '<div style="display:flex;gap:0.3rem;margin-top:0.3rem">' +
             '<button onclick="saveDefinition(' + w.origIdx + ')" style="padding:0.2rem 0.6rem;background:#22c55e;color:white;border:none;border-radius:4px;font-size:0.8rem;cursor:pointer">Save</button>' +
             '<button onclick="cancelEditDefinition(' + w.origIdx + ')" style="padding:0.2rem 0.6rem;background:#e2e8f0;color:#475569;border:none;border-radius:4px;font-size:0.8rem;cursor:pointer">Cancel</button>' +

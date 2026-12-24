@@ -12,7 +12,7 @@
   <h2>Test: Definition Editor Survives Resize / Typing / Card Click</h2>
   <ul id="results"></ul>
 
-  <iframe id="app" src="../index.html" style="display:none" width="700" height="900"></iframe>
+  <iframe id="app" src="../index.html" style="position:absolute;left:-10000px;top:0" width="700" height="900"></iframe>
 
   <script>
     const results = document.getElementById('results');
@@ -97,6 +97,24 @@
       win.flipCard();
       assert('Card flips normally once the editor is closed',
         !!doc.querySelector('#card-content .hint'));
+
+      // --- Auto-expanding editor (mobile editing) ---
+      win.words[0].def = Array.from({ length: 8 }, (_, i) => 'line ' + (i + 1)).join('\n');
+      win.save();
+      win.flipCard(); // word side -> definition side
+      win.startReviewDefEdit();
+      const ta2 = doc.getElementById('review-def-input');
+      assert('Editor opens expanded to fit a long definition',
+        parseInt(ta2.style.height, 10) > 60);
+      const openedHeight = parseInt(ta2.style.height, 10);
+      ta2.value = ta2.value + '\nextra\nextra\nextra\nextra\nextra';
+      ta2.dispatchEvent(new win.Event('input', { bubbles: true }));
+      assert('Editor grows as more text is entered',
+        parseInt(ta2.style.height, 10) > openedHeight);
+      ta2.value = Array.from({ length: 500 }, () => 'a very long line of text').join('\n');
+      ta2.dispatchEvent(new win.Event('input', { bubbles: true }));
+      assert('Editor height is capped near half the viewport',
+        parseInt(ta2.style.height, 10) <= Math.floor(win.innerHeight * 0.5) + 2);
     });
   </script>
 </body>

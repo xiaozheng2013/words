@@ -106,7 +106,7 @@ window.renderWritingReveal = function (w, correct) {
       '<div id="writing-def-display" style="color:#475569;margin-top:0.5rem;font-size:1rem;text-align:left;white-space:pre-wrap">' + escapedDef + '</div>' +
       '<button id="writing-edit-def-btn" onclick="startWritingDefEdit()" style="margin-top:0.4rem;padding:0.25rem 0.6rem;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:5px;font-size:0.8rem;cursor:pointer">✏️ Edit definition</button>' +
       '<div id="writing-def-edit" style="display:none;margin-top:0.5rem;width:100%">' +
-        '<textarea id="writing-def-input" style="width:100%;min-height:60px;padding:0.5rem;border:1px solid #cbd5e1;border-radius:6px;font-size:0.9rem;resize:vertical">' + escapedDef + '</textarea>' +
+        '<textarea id="writing-def-input" style="width:100%;min-height:60px;padding:0.5rem;border:1px solid #cbd5e1;border-radius:6px;font-size:1rem;resize:vertical" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,window.innerHeight*0.5)+\'px\'">' + escapedDef + '</textarea>' +
         '<div style="display:flex;gap:0.4rem;margin-top:0.4rem">' +
           '<button onclick="saveWritingDef()" style="padding:0.3rem 0.8rem;background:#22c55e;color:white;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">Save</button>' +
           '<button onclick="cancelWritingDefEdit()" style="padding:0.3rem 0.8rem;background:#e2e8f0;color:#475569;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">Cancel</button>' +
@@ -120,7 +120,9 @@ window.startWritingDefEdit = function () {
   document.getElementById('writing-def-display').style.display = 'none';
   document.getElementById('writing-edit-def-btn').style.display = 'none';
   document.getElementById('writing-def-edit').style.display = 'block';
-  document.getElementById('writing-def-input').focus();
+  var ta = document.getElementById('writing-def-input');
+  ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.5) + 'px';
+  ta.focus();
 };
 
 window.cancelWritingDefEdit = function () {
@@ -185,7 +187,7 @@ window.flipCard = function () {
       '<div class="definition" id="review-def-display">' + escapedDef + '</div>' +
       '<button id="review-edit-def-btn" onclick="event.stopPropagation();startReviewDefEdit()" style="margin-top:0.5rem;padding:0.25rem 0.6rem;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:5px;font-size:0.8rem;cursor:pointer">✏️ Edit definition</button>' +
       '<div id="review-def-edit" style="display:none;margin-top:0.5rem;width:100%">' +
-        '<textarea id="review-def-input" style="width:100%;min-height:60px;padding:0.5rem;border:1px solid #cbd5e1;border-radius:6px;font-size:0.9rem;resize:vertical" onclick="event.stopPropagation()">' + escapedDef + '</textarea>' +
+        '<textarea id="review-def-input" style="width:100%;min-height:60px;padding:0.5rem;border:1px solid #cbd5e1;border-radius:6px;font-size:1rem;resize:vertical" onclick="event.stopPropagation()" oninput="this.style.height=\'auto\';this.style.height=Math.min(this.scrollHeight,window.innerHeight*0.5)+\'px\'">' + escapedDef + '</textarea>' +
         '<div style="display:flex;gap:0.4rem;margin-top:0.4rem">' +
           '<button onclick="event.stopPropagation();saveReviewDef()" style="padding:0.3rem 0.8rem;background:#22c55e;color:white;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">Save</button>' +
           '<button onclick="event.stopPropagation();cancelReviewDefEdit()" style="padding:0.3rem 0.8rem;background:#e2e8f0;color:#475569;border:none;border-radius:5px;font-size:0.85rem;cursor:pointer">Cancel</button>' +
@@ -205,7 +207,9 @@ window.startReviewDefEdit = function () {
   document.getElementById('review-def-display').style.display = 'none';
   document.getElementById('review-edit-def-btn').style.display = 'none';
   document.getElementById('review-def-edit').style.display = 'block';
-  document.getElementById('review-def-input').focus();
+  var ta = document.getElementById('review-def-input');
+  ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.5) + 'px';
+  ta.focus();
 };
 
 window.cancelReviewDefEdit = function () {

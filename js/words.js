@@ -144,7 +144,9 @@ window.deleteWord = function (i) {
 window.editDefinition = function (i) {
   document.getElementById('def-display-' + i).style.display = 'none';
   document.getElementById('def-edit-' + i).style.display = 'block';
-  document.getElementById('def-input-' + i).focus();
+  const ta = document.getElementById('def-input-' + i);
+  ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.5) + 'px';
+  ta.focus();
 };
 
 window.cancelEditDefinition = function (i) {
