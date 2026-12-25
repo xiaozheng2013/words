@@ -10,12 +10,13 @@ A flashcard application for memorizing vocabulary using the **SM-2 spaced repeti
 
 The app supports multiple independent users on the same device.
 
-- On load, a **User Selection screen** is shown before the main app.
-- Users can be created (unique name required) or deleted (with confirmation; deletes all their data).
+- On load, the app automatically re-selects the last active user (see **Session Resume** below); the **User Selection screen** is shown only when there is no resumable user (first launch, or after Switch User).
+- Users can be created (unique name required) or deleted (with confirmation; deletes all their data, including any saved review session).
 - Selecting a user loads their personal word list, enters the main app, and always lands on the **Stats** view regardless of which view was previously active.
-- A **Switch User** control (the 👤 user chip in the app header) returns to the User Selection screen.
+- A **Switch User** control (the 👤 user chip in the app header) returns to the User Selection screen and clears the remembered last user.
 - Each user's data is stored under a separate `localStorage` key: `wm_words_<username>`.
 - The user list is stored under `wm_users` in `localStorage`.
+- The last selected username is stored under `wm_last_user`; an in-progress review session snapshot is stored per user under `wm_session_<username>`.
 - **Legacy migration**: if a `wm_words` key exists from a single-user version, it is automatically migrated to a user named `default` on first load.
 
 ---
@@ -75,7 +76,7 @@ known      = (interval >= 21)
 
 ## Views / Screens
 
-The app has five screens. Only one is visible at a time. The default screen on load is **Stats**. Stats, Review, My Words, and Add Word are primary tabs in the bottom tab bar; Settings is opened from the ⚙️ icon in the header.
+The app has five screens. Only one is visible at a time. The default screen after selecting a user is **Stats**; on boot, a resumed review session lands on **Review** instead (see *Session resume*). Stats, Review, My Words, and Add Word are primary tabs in the bottom tab bar; Settings is opened from the ⚙️ icon in the header.
 
 | Screen    | Description                                      | Side effect on open              |
 |-----------|--------------------------------------------------|----------------------------------|
@@ -121,6 +122,13 @@ The app has five screens. Only one is visible at a time. The default screen on l
 - "Review All" mode: include all cards regardless of due date.
 - Shuffle the pool randomly at the start of each session.
 - A **mode toggle** (Flashcard / Writing) is shown on the Review screen. The selected mode applies to the current session.
+
+#### Session resume
+- The session state — shuffled pool (as word strings), position, mode, flashcard side, and whether the definition editor was open — is persisted to `localStorage` (`wm_session_<username>`) on every card transition, and the selected user is persisted as `wm_last_user`.
+- If the page is reloaded for any reason — e.g. the mobile OS reclaims the app while the user is away in ChatGPT after **Ask AI** — the app auto-selects the last user and restores the exact card (and card side) they left on, instead of returning to the User Selection screen.
+- Tapping **✨ Ask AI** additionally marks the snapshot, so a reload afterwards reopens the definition editor automatically — the copied AI answer can be pasted (📋 Paste) without first tapping ✏️ Edit definition. The same applies if the editor was already open when the reload happened.
+- Snapshots are stamped with the local calendar day. A snapshot from a previous day is discarded on load, because the due set changes at midnight.
+- If none of the snapshotted words still exist (e.g. they were deleted), the resume is skipped and the app lands on Stats.
 
 #### Flashcard mode
 - Display the word and a "tap to reveal" prompt.

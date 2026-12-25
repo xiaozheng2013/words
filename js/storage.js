@@ -25,6 +25,18 @@ window.getUsers = () => JSON.parse(localStorage.getItem(usersKey) || '[]');
 window.saveUsers = (u) => localStorage.setItem(usersKey, JSON.stringify(u));
 window.save = () => localStorage.setItem(storageKey(), JSON.stringify(words));
 
+// --- Session resume (survives OS-initiated reloads, e.g. returning from Ask AI) ---
+window.lastUserKey = 'wm_last_user';
+window.sessionKey = () => 'wm_session_' + currentUser;
+window.getLastUser = () => localStorage.getItem(lastUserKey);
+window.saveLastUser = (name) => {
+  if (name == null) localStorage.removeItem(lastUserKey);
+  else localStorage.setItem(lastUserKey, name);
+};
+window.saveSessionSnapshot = (snap) => localStorage.setItem(sessionKey(), JSON.stringify(snap));
+window.loadSessionSnapshot = () => JSON.parse(localStorage.getItem(sessionKey()) || 'null');
+window.clearSessionSnapshot = () => localStorage.removeItem(sessionKey());
+
 // --- Legacy migration ---
 window.migrateLegacy = function () {
   const legacy = localStorage.getItem('wm_words');

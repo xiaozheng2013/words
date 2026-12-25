@@ -220,17 +220,18 @@ test('All JS modules expose functions via window object', () => {
   // Key functions that must be globally available
   const requiredGlobals = [
     'today', 'daysFromNow', 'storageKey', 'getUsers', 'saveUsers', 'save', 'migrateLegacy',
+    'getLastUser', 'saveLastUser', 'saveSessionSnapshot', 'loadSessionSnapshot', 'clearSessionSnapshot',
     'computeSM2', 'applyFlashcardSM2', 'applyWritingSM2',
     'speakWord', 'speakBtn',
     'showGoodJob',
     'renderUserList', 'createUser', 'deleteUser', 'selectUser', 'switchUser',
     'addWord', 'bulkAdd', 'fetchDefinition', 'importFile', 'deleteWord',
     'setReviewMode', 'startSession', 'showCard', 'flipCard', 'markCard',
-    'askAI', 'pasteDefFromClipboard',
+    'askAI', 'pasteDefFromClipboard', 'restoreSessionSnapshot',
     'renderStats', 'resetProgress', 'deleteAllWords',
     'getMWKey', 'saveMWKey',
     'downloadWords', 'restoreWords',
-    'showView', 'renderList', 'startReviewFromStats'
+    'showView', 'renderList', 'startReviewFromStats', 'resumeApp'
   ];
 
   const missing = requiredGlobals.filter(fn => {

@@ -1,17 +1,63 @@
 // Review_Controller — flashcard and writing review session management
 // Depends on: storage.js (words, session, sessionIdx, flipped, correctAnswersInSession,
-//             reviewMode, writingAttempts, writingRevealed, today, daysFromNow, save)
+//             reviewMode, writingAttempts, writingRevealed, today, daysFromNow, save,
+//             saveSessionSnapshot)
 //             sm2.js (applyFlashcardSM2, applyWritingSM2)
 //             speech.js (speakWord, speakBtn)
 //             celebration.js (showGoodJob)
 
+function updateModeToggle() {
+  document.getElementById('mode-flashcard').style.background = reviewMode === 'flashcard' ? '#3b82f6' : 'white';
+  document.getElementById('mode-flashcard').style.color = reviewMode === 'flashcard' ? 'white' : '#333';
+  document.getElementById('mode-writing').style.background = reviewMode === 'writing' ? '#3b82f6' : 'white';
+  document.getElementById('mode-writing').style.color = reviewMode === 'writing' ? 'white' : '#333';
+}
+
 window.setReviewMode = function (mode) {
   reviewMode = mode;
-  document.getElementById('mode-flashcard').style.background = mode === 'flashcard' ? '#3b82f6' : 'white';
-  document.getElementById('mode-flashcard').style.color = mode === 'flashcard' ? 'white' : '#333';
-  document.getElementById('mode-writing').style.background = mode === 'writing' ? '#3b82f6' : 'white';
-  document.getElementById('mode-writing').style.color = mode === 'writing' ? 'white' : '#333';
+  updateModeToggle();
   startSession();
+};
+
+// --- Session snapshot ---
+// Persisted on every card transition so an OS-initiated reload (e.g. the mobile OS
+// reclaiming the app while the user is in ChatGPT via Ask AI) can resume the exact
+// card afterwards. Restored by restoreSessionSnapshot(), driven by resumeApp() at boot.
+
+function persistSessionSnapshot(openEditor) {
+  if (!currentUser) return;
+  saveSessionSnapshot({
+    day: today(),
+    mode: reviewMode,
+    idx: sessionIdx,
+    flipped: flipped,
+    // editing = the flashcard definition editor is open, or the caller asks for it to
+    // open on resume (Ask AI passes true so the paste target is ready on return)
+    editing: !!openEditor || isDefEditOpen(),
+    words: session.map(function (w) { return w.word; })
+  });
+}
+
+// Rebuilds the in-memory session from a snapshot. Returns false when none of the
+// snapshotted words exist anymore (e.g. they were deleted) — caller falls back to Stats.
+window.restoreSessionSnapshot = function (snap) {
+  var pool = [];
+  (snap.words || []).forEach(function (ws) {
+    for (var i = 0; i < words.length; i++) {
+      if (words[i].word === ws) { pool.push(words[i]); break; }
+    }
+  });
+  if (!pool.length) return false;
+  session = pool;
+  sessionIdx = Math.min(snap.idx || 0, pool.length);
+  reviewMode = snap.mode === 'writing' ? 'writing' : 'flashcard';
+  updateModeToggle();
+  showCard();
+  if (reviewMode === 'flashcard' && snap.flipped && sessionIdx < session.length) {
+    flipCard();
+    if (snap.editing) startReviewDefEdit();
+  }
+  return true;
 };
 
 window.startSession = function (all) {
@@ -42,6 +88,7 @@ window.showCard = function () {
     content.innerHTML = '';
     progress.textContent = '';
     actions.style.display = 'none';
+    persistSessionSnapshot();
     return;
   }
 
@@ -52,6 +99,7 @@ window.showCard = function () {
     progress.textContent = '';
     actions.style.display = 'none';
     card.onclick = null;
+    persistSessionSnapshot();
     return;
   }
 
@@ -72,6 +120,7 @@ window.showCard = function () {
     card.onclick = flipCard;
     content.innerHTML = '<div><div class="word">' + w.word + '</div>' + speakBtn(w.word) + '<div class="hint">tap to reveal</div></div>';
   }
+  persistSessionSnapshot();
 };
 
 window.renderWritingCard = function (w, feedback, feedbackColor) {
@@ -205,6 +254,7 @@ window.flipCard = function () {
     document.getElementById('card-content').innerHTML =
       '<div><div class="word">' + w.word + '</div>' + speakBtn(w.word) + '<div class="hint">tap to reveal</div></div>';
   }
+  persistSessionSnapshot();
 };
 
 window.startReviewDefEdit = function () {
@@ -214,12 +264,14 @@ window.startReviewDefEdit = function () {
   var ta = document.getElementById('review-def-input');
   ta.style.height = Math.min(ta.scrollHeight, window.innerHeight * 0.5) + 'px';
   ta.focus();
+  persistSessionSnapshot();
 };
 
 window.cancelReviewDefEdit = function () {
   document.getElementById('review-def-display').style.display = '';
   document.getElementById('review-edit-def-btn').style.display = '';
   document.getElementById('review-def-edit').style.display = 'none';
+  persistSessionSnapshot();
 };
 
 window.saveReviewDef = function () {
@@ -279,6 +331,9 @@ window.askAI = function (btn) {
   copyTextToClipboard(prompt).then(function (ok) {
     flashBtn(btn, ok ? '✓ Prompt copied' : '⚠ Copy failed');
   });
+  // If the OS reloads the app while the user is away in ChatGPT, resume with the
+  // definition editor already open so the copied answer can be pasted straight in
+  persistSessionSnapshot(true);
 };
 
 window.pasteDefFromClipboard = function (targetId, btn) {

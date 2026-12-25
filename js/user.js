@@ -1,5 +1,6 @@
 // User_Manager — user creation, selection, deletion, switching
-// Depends on: storage.js (currentUser, words, session, sessionIdx, getUsers, saveUsers, storageKey, daysFromNow, today)
+// Depends on: storage.js (currentUser, words, session, sessionIdx, getUsers, saveUsers, storageKey,
+//             daysFromNow, today, getLastUser, saveLastUser)
 // Also depends on: renderStats() from stats.js (available at call time via global scope)
 
 window.renderUserList = function () {
@@ -35,11 +36,14 @@ window.deleteUser = function (name) {
   const users = getUsers().filter(u => u !== name);
   saveUsers(users);
   localStorage.removeItem('wm_words_' + name);
+  localStorage.removeItem('wm_session_' + name);
+  if (getLastUser() === name) saveLastUser(null);
   renderUserList();
 };
 
 window.selectUser = function (name) {
   currentUser = name;
+  saveLastUser(name);
   words = JSON.parse(localStorage.getItem(storageKey()) || '[]');
   words.forEach(w => {
     if (!w.easeFactor) { w.easeFactor = 2.5; w.interval = 0; w.nextReview = daysFromNow(0); }
@@ -56,6 +60,7 @@ window.selectUser = function (name) {
 
 window.switchUser = function () {
   currentUser = null;
+  saveLastUser(null);
   words = [];
   session = []; sessionIdx = 0;
   document.getElementById('main-app').style.display = 'none';

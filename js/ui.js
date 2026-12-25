@@ -1,5 +1,7 @@
 // UI_Controller — view switching and word list rendering
-// Depends on: storage.js (words, today), review.js (startSession), stats.js (renderStats),
+// Depends on: storage.js (words, today, getUsers, getLastUser, loadSessionSnapshot,
+//             clearSessionSnapshot), user.js (selectUser),
+//             review.js (startSession, restoreSessionSnapshot), stats.js (renderStats),
 //             settings.js (getMWKey), words.js (deleteWord)
 
 window.showView = function (name) {
@@ -25,6 +27,28 @@ window.startReviewFromStats = function () {
   document.getElementById('view-review').classList.add('active');
   document.querySelector('nav button[onclick="showView(\'review\')"]').classList.add('active');
   startSession();
+};
+
+// Boot-time resume, called once from init.js. Mobile operating systems can reclaim the
+// app while the user is away (e.g. reading a ChatGPT answer after Ask AI); the reload
+// would otherwise drop them back on the user screen with the in-progress card lost.
+// Re-selects the last user and, when a same-day review session snapshot exists,
+// restores the exact card (and card side) they left on. Stale snapshots from previous
+// days are discarded because the due set changes at midnight.
+window.resumeApp = function () {
+  var lastUser = getLastUser();
+  if (!lastUser || getUsers().indexOf(lastUser) === -1) return;
+  selectUser(lastUser);
+  var snap = loadSessionSnapshot();
+  if (!snap || snap.day !== today()) {
+    if (snap) clearSessionSnapshot();
+    return;
+  }
+  if (!restoreSessionSnapshot(snap)) { clearSessionSnapshot(); return; }
+  document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
+  document.querySelectorAll('nav button').forEach(function (b) { b.classList.remove('active'); });
+  document.getElementById('view-review').classList.add('active');
+  document.querySelector('nav button[onclick="showView(\'review\')"]').classList.add('active');
 };
 
 window.renderList = function () {

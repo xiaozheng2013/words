@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test: Session Resume After Reload</title>
+  <style>
+    body { font-family: sans-serif; padding: 2rem; }
+    .pass { color: green; } .fail { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Test: App Resumes User + Review Session After an OS-Initiated Reload</h2>
+  <ul id="results"></ul>
+
+  <iframe id="app" src="../index.html" style="position:absolute;left:-10000px;top:0" width="700" height="900"></iframe>
+
+  <script>
+    const results = document.getElementById('results');
+
+    function assert(desc, condition) {
+      const li = document.createElement('li');
+      li.className = condition ? 'pass' : 'fail';
+      li.textContent = (condition ? '✅ PASS' : '❌ FAIL') + ': ' + desc;
+      results.appendChild(li);
+    }
+
+    const iframe = document.getElementById('app');
+    const today = new Date().setHours(0, 0, 0, 0);
+    let boot = 0;
+    let firstWord = null;
+    let snapshotWords = null;
+
+    iframe.addEventListener('load', function () {
+      boot++;
+      const win = iframe.contentWindow;
+      const doc = iframe.contentDocument;
+
+      if (boot === 1) {
+        // Seed a user with two due words, then start and flip a flashcard
+        win.localStorage.clear();
+        win.localStorage.setItem('wm_users', JSON.stringify(['Alice']));
+        win.localStorage.setItem('wm_words_Alice', JSON.stringify([
+          { word: 'ephemeral', def: 'lasting a very short time', known: false, interval: 0, easeFactor: 2.5, nextReview: today },
+          { word: 'ubiquitous', def: 'present everywhere', known: false, interval: 0, easeFactor: 2.5, nextReview: today }
+        ]));
+
+        // Stub the popup + clipboard so Ask AI can run headless
+        win.open = function () { return null; };
+        if (!win.navigator.clipboard) {
+          Object.defineProperty(win.navigator, 'clipboard', { value: {}, configurable: true });
+        }
+        win.navigator.clipboard.writeText = function () { return Promise.resolve(); };
+
+        win.selectUser('Alice');
+        assert('Selecting a user remembers them as the last user',
+          win.localStorage.getItem('wm_last_user') === 'Alice');
+
+        doc.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        doc.getElementById('view-review').classList.add('active');
+        win.setReviewMode('flashcard');
+        firstWord = win.session[0].word;
+        win.flipCard();
+
+        const snap = JSON.parse(win.localStorage.getItem('wm_session_Alice') || 'null');
+        assert('Card transitions write a session snapshot (flashcard mode, idx 0, flipped)',
+          !!snap && snap.mode === 'flashcard' && snap.idx === 0 && snap.flipped === true && snap.day === today);
+        assert('Snapshot records the shuffled session pool',
+          !!snap && snap.words.length === 2 && snap.words.indexOf('ephemeral') !== -1 && snap.words.indexOf('ubiquitous') !== -1);
+        snapshotWords = snap.words;
+
+        // Leave for ChatGPT via Ask AI
+        doc.getElementById('review-ask-ai-btn').click();
+        const snapAI = JSON.parse(win.localStorage.getItem('wm_session_Alice') || 'null');
+        assert('Ask AI marks the snapshot so the editor re-opens on return',
+          !!snapAI && snapAI.editing === true && snapAI.flipped === true);
+
+        // Simulate the OS reclaiming the app while the user is in ChatGPT
+        win.location.reload();
+        return;
+      }
+
+      if (boot === 2) {
+        assert('Reload auto-selects the last user (user screen skipped)',
+          doc.getElementById('user-screen').style.display === 'none' &&
+          doc.getElementById('main-app').style.display === 'block');
+        assert('Reload lands back on the Review view', doc.getElementById('view-review').classList.contains('active'));
+        assert('Same card is shown after reload', doc.getElementById('card-content').textContent.indexOf(firstWord) !== -1);
+        assert('Card is restored to the definition side', !!doc.getElementById('review-def-display'));
+        assert('Session position is preserved (1 / 2)', doc.getElementById('progress-text').textContent.trim() === '1 / 2');
+        assert('Shuffled session order is preserved',
+          win.session.map(function (w) { return w.word; }).join('|') === snapshotWords.join('|'));
+        assert('Definition editor is already open after an Ask AI reload',
+          doc.getElementById('review-def-edit').style.display === 'block');
+        assert('Definition display is hidden while the editor is open',
+          doc.getElementById('review-def-display').style.display === 'none');
+
+        win.switchUser();
+        assert('Switch User forgets the last user', win.localStorage.getItem('wm_last_user') === null);
+
+        win.location.reload();
+        return;
+      }
+
+      if (boot === 3) {
+        assert('Reload with no last user shows the user selection screen',
+          doc.getElementById('main-app').style.display === 'none' &&
+          doc.getElementById('user-screen').style.display !== 'none');
+
+        // A snapshot from a previous day is stale: due cards change at midnight
+        win.localStorage.setItem('wm_last_user', 'Alice');
+        win.localStorage.setItem('wm_session_Alice', JSON.stringify({
+          day: today - 86400000, mode: 'flashcard', idx: 0, flipped: true,
+          words: ['ephemeral', 'ubiquitous']
+        }));
+        win.location.reload();
+        return;
+      }
+
+      if (boot === 4) {
+        assert('Stale-day snapshot still auto-selects the last user',
+          doc.getElementById('main-app').style.display === 'block');
+        assert('Stale-day snapshot does NOT resume the review (lands on Stats)',
+          doc.getElementById('view-stats').classList.contains('active') &&
+          !doc.getElementById('view-review').classList.contains('active'));
+        assert('Stale-day snapshot is discarded', win.localStorage.getItem('wm_session_Alice') === null);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -2,6 +2,19 @@
 
 ---
 
+## v1.7.0 — Session Resume After Leaving the App
+
+### Summary
+Fixes the "I checked the definition in ChatGPT and came back to an empty app" problem. Phones can reclaim the app while you're away; on return it used to reload back to the user selection screen with the card you were researching lost. The app now remembers who you are and exactly where you were.
+
+### New Features
+- **Auto sign-in on relaunch** — the last selected user is remembered, so returning to the app skips the user selection screen. Switch User still returns to the user screen and clears the memory.
+- **Review session resume** — the in-progress session (shuffled card order, position, Flashcard/Writing mode, and which side of the card was showing) is saved on every card transition. If the OS reloads the app while you're reading a ChatGPT answer, you land back on the exact same card.
+- **Editor open and ready for the paste** — tapping ✨ Ask AI marks the session, so when you return to a reloaded app the definition editor is already open: just tap 📋 Paste, then Save. No need to tap ✏️ Edit definition first.
+- **Midnight expiry** — saved sessions are discarded on the next calendar day, since the set of due cards changes at midnight; the app then starts fresh on Stats as before.
+
+---
+
 ## v1.6.0 — Ask AI & Clipboard Paste in Review
 
 ### Summary
