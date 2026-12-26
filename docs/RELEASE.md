@@ -2,6 +2,16 @@
 
 ---
 
+## v1.7.1 — Fix White Screen When Returning to the App (iPhone)
+
+### Summary
+Fixes the solid white screen that could appear on iPhone when returning to the app after reading a ChatGPT answer. iOS suspends the app's webview while ChatGPT is open, and on return the screen sometimes stays white even though the app is alive underneath. The app now nudges the screen to repaint whenever it becomes visible again.
+
+### New Features
+- **Automatic repaint on return** — when the app becomes visible after being in the background, it forces a screen refresh, clearing the iOS white-screen state. No action needed from you; combined with v1.7.0's session resume, coming back from ChatGPT should now always show your card.
+
+---
+
 ## v1.7.0 — Session Resume After Leaving the App
 
 ### Summary

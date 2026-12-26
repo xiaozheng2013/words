@@ -94,6 +94,12 @@
         assert('Definition display is hidden while the editor is open',
           doc.getElementById('review-def-display').style.display === 'none');
 
+        // The iOS white-screen nudge must leave the page fully rendered
+        doc.dispatchEvent(new Event('visibilitychange'));
+        assert('Repaint nudge leaves the page visible and the card intact',
+          doc.body.style.display !== 'none' &&
+          doc.getElementById('card-content').textContent.indexOf(firstWord) !== -1);
+
         win.switchUser();
         assert('Switch User forgets the last user', win.localStorage.getItem('wm_last_user') === null);
 

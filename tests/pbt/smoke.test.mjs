@@ -126,6 +126,15 @@ test('index.html header exposes user chip and settings icon', () => {
   assert(/onclick="showView\('settings'\)"/.test(html), 'Missing settings control in header');
 });
 
+test('iOS white-screen workaround is wired up', () => {
+  const uiJs = readFileSync(join(DIR, 'js', 'ui.js'), 'utf8');
+  const initJs = readFileSync(join(DIR, 'js', 'init.js'), 'utf8');
+  assert(/window\.watchForWhiteScreen\s*=/.test(uiJs), 'Missing window.watchForWhiteScreen in ui.js');
+  assert(uiJs.includes("addEventListener('visibilitychange'"), 'watchForWhiteScreen must listen to visibilitychange');
+  assert(uiJs.includes("addEventListener('pageshow'"), 'watchForWhiteScreen must listen to pageshow');
+  assert(/^\s*watchForWhiteScreen\(\);/m.test(initJs), 'init.js must call watchForWhiteScreen()');
+});
+
 test('Due Today stat box is wired to startReviewFromStats()', () => {
   assert(/stat-box due-box" onclick="startReviewFromStats\(\)"/.test(html),
     'Due Today box missing due-box class + onclick');

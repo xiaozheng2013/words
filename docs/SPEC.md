@@ -129,6 +129,7 @@ The app has five screens. Only one is visible at a time. The default screen afte
 - Tapping **✨ Ask AI** additionally marks the snapshot, so a reload afterwards reopens the definition editor automatically — the copied AI answer can be pasted (📋 Paste) without first tapping ✏️ Edit definition. The same applies if the editor was already open when the reload happened.
 - Snapshots are stamped with the local calendar day. A snapshot from a previous day is discarded on load, because the due set changes at midnight.
 - If none of the snapshotted words still exist (e.g. they were deleted), the resume is skipped and the app lands on Stats.
+- **iOS white-screen workaround**: an iOS home-screen PWA can resume from the background (typically after the in-app browser opened by Ask AI) with the page alive but the compositor stuck, showing a solid white screen. On every `visibilitychange` / `pageshow` where the page is visible, the app forces a reflow by toggling `body.style.display`, which unsticks the compositor. This is a no-op on platforms without the bug.
 
 #### Flashcard mode
 - Display the word and a "tap to reveal" prompt.

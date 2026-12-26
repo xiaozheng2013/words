@@ -51,6 +51,22 @@ window.resumeApp = function () {
   document.querySelector('nav button[onclick="showView(\'review\')"]').classList.add('active');
 };
 
+// iOS home-screen PWAs can resume from the background (e.g. after the in-app browser
+// that Ask AI opens) with the page and JS still alive but a stuck compositor — the
+// screen stays solid white. Whenever the page becomes visible again, force a reflow
+// so the compositor repaints. Harmless on platforms without the bug.
+window.watchForWhiteScreen = function () {
+  function nudgeRepaint() {
+    if (document.hidden) return;
+    var prev = document.body.style.display;
+    document.body.style.display = 'none';
+    void document.body.offsetHeight; // force reflow
+    document.body.style.display = prev;
+  }
+  document.addEventListener('visibilitychange', nudgeRepaint);
+  window.addEventListener('pageshow', nudgeRepaint);
+};
+
 window.renderList = function () {
   var el = document.getElementById('word-list');
   if (!words.length) { el.innerHTML = '<p style="color:#64748b;text-align:center">No words yet.</p>'; return; }
