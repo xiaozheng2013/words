@@ -88,14 +88,16 @@
     <div id="word-list"></div>
   </div>
 
-  <!-- Settings -->
+  <!-- Settings — shared, all-user settings only. Per-user settings live on each user's own page. -->
   <div id="view-settings" class="view">
     <div class="add-form">
+      <div class="divider">all users</div>
+      <p style="font-size:0.85rem;font-weight:400;color:#64748b;margin:0">Everything here is shared by everyone on this device. Your own cards-per-session cap lives on your <strong>Stats</strong> page.</p>
       <label style="font-size:0.95rem;color:#475569">Merriam-Webster API Key</label>
       <input id="mw-key-input" type="password" placeholder="Paste your API key here" autocomplete="off" />
       <button onclick="saveMWKey()">Save Key</button>
       <div id="mw-key-msg" style="font-size:0.9rem;min-height:1.2rem"></div>
-      <p style="font-size:0.85rem;color:#64748b">Get a free key at <a href="https://dictionaryapi.com/register/index" target="_blank">dictionaryapi.com</a>. The key is stored only in your browser's localStorage and never uploaded anywhere.</p>
+      <p style="font-size:0.85rem;color:#64748b">Shared by every user on this device. Get a free key at <a href="https://dictionaryapi.com/register/index" target="_blank">dictionaryapi.com</a>. The key is stored only in your browser's localStorage and never uploaded anywhere.</p>
     </div>
   </div>
 
@@ -113,6 +115,18 @@
         <div class="progress-bar-wrap"><div class="progress-bar" id="stat-bar" style="width:0%"></div></div>
       </div>
       <div class="stat-box"><h3>Next Review Date</h3><p id="stat-next" style="font-size:1.2rem">—</p></div>
+      <div class="stat-box"><h3>Mastery Projection</h3><p id="stat-eta" style="font-size:1rem;line-height:1.5;margin-top:0.3rem">—</p></div>
+      <div class="stat-box">
+        <h3 style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap">Cards per session
+          <span id="cap-user-label" class="user-chip" style="cursor:default;padding:0.15rem 0.6rem;font-size:0.8rem">👤</span>
+        </h3>
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-top:0.4rem;flex-wrap:wrap">
+          <input id="cap-input" type="number" min="1" max="1000" step="1" placeholder="e.g. 50" style="width:5.5rem;padding:0.4rem 0.5rem;border:1px solid #cbd5e1;border-radius:6px;font-size:1rem" />
+          <button onclick="saveSessionCap()" style="padding:0.45rem 1rem;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:0.9rem;cursor:pointer">Save</button>
+          <span id="cap-msg" style="font-size:0.85rem"></span>
+        </div>
+        <p id="cap-scope-note" style="font-size:0.8rem;font-weight:400;color:#64748b;margin-top:0.4rem">Limits how many cards one session shows, always starting with the most overdue. Due cards beyond the cap wait for the next session — tap 🔄 Restart to continue.</p>
+      </div>
       <button id="reset-btn" onclick="resetProgress()">Reset All Progress</button>
       <button id="reset-btn" style="background:#fef9c3;color:#b45309" onclick="deleteAllWords()">Delete All Words</button>
       <div style="display:flex;gap:0.5rem;margin-top:0.5rem">

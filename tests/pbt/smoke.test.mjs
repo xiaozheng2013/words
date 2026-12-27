@@ -239,6 +239,9 @@ test('All JS modules expose functions via window object', () => {
     'askAI', 'pasteDefFromClipboard', 'restoreSessionSnapshot',
     'renderStats', 'resetProgress', 'deleteAllWords',
     'getMWKey', 'saveMWKey',
+    'getSessionCap', 'saveSessionCap', 'buildSessionPool', 'remainingDueCount',
+    'reviewsToMature', 'daysToMature', 'estimateMastery', 'renderProjection',
+    'renderCapControl',
     'downloadWords', 'restoreWords',
     'showView', 'renderList', 'startReviewFromStats', 'resumeApp'
   ];

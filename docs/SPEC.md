@@ -80,11 +80,11 @@ The app has five screens. Only one is visible at a time. The default screen afte
 
 | Screen    | Description                                      | Side effect on open              |
 |-----------|--------------------------------------------------|----------------------------------|
-| Stats     | Displays learning progress metrics               | Refresh stats                    |
+| Stats     | Displays learning progress metrics and the user's own cards-per-session cap | Refresh stats, refresh the cap control |
 | Review    | Flashcard review session                         | Start a new session              |
 | My Words  | Browsable list of all words                      | Refresh list                     |
 | Add Word  | Form to add words manually or via file import    | None                             |
-| Settings  | Manage Merriam-Webster API key                   | Pre-fill key input if key exists |
+| Settings  | Manage the shared Merriam-Webster API key        | Pre-fill key input if key exists |
 
 ---
 
@@ -120,8 +120,20 @@ The app has five screens. Only one is visible at a time. The default screen afte
 #### Starting a session
 - Default mode: only include cards where `nextReview <= today` (due cards).
 - "Review All" mode: include all cards regardless of due date.
-- Shuffle the pool randomly at the start of each session.
+- **Selection order**: the pool is sorted by `nextReview` ascending (most overdue first) and then cut to the per-user **session cap** (see *Session Cap* below). The resulting batch is shuffled so the order within a session still varies. Sorting before slicing is required: sampling randomly from a pool that refills daily would re-drill a few cards and starve the rest.
+- With no cap set (`0`), the whole pool is used.
+- The progress line shows the batch position and the backlog together: `3 / 20 · 480 more due` means the 3rd card of a 20-card batch with 480 due cards still waiting. The backlog count excludes cards already rated in the current session, so it holds steady as you work through the batch and drops only when you start the next one.
 - A **mode toggle** (Flashcard / Writing) is shown on the Review screen. The selected mode applies to the current session.
+
+#### Session Cap
+- Each user has a **cards-per-session cap**, stored per user under `wm_cap_<username>` as a raw number string. Default is `50` when unset. `0` means no cap.
+- The cap is set on the user's **own Stats page**, in the **Cards per session** box — it is a per-user setting, so it lives on the per-user screen rather than in the shared Settings page (valid range `1`–`1000`; values outside it are rejected with an inline error and the stored value is left untouched).
+- The control is labelled with the active user: a `👤 <name>` badge sits next to the "Cards per session" title, and the helper note names the current value and the user it applies to (e.g. `Your cap alone — Alice's sessions show at most 20 cards… Other users keep their own (default 50).`). Both are refreshed on every Stats render, so switching users never shows a stale cap or badge.
+- Saving re-renders Stats immediately, so the helper note and the Mastery Projection both restate the new number.
+- The cap limits the size of one session, not the day. Due cards beyond the cap stay due and are picked up by the next session (tap 🔄 Restart, or re-open Review) — they are never dropped or rescheduled.
+- When a capped session finishes while due cards remain, the completion message says `🕒 N more due — tap 🔄 Restart for the next batch` instead of "All caught up!". If no due cards remain, it shows the next review date as before.
+- The cap applies to both due-only sessions and **Review All**.
+- SM-2 already prevents a word from reappearing within the same day for normal due sessions (`nextReview` moves at least one day out), so a capped batch never repeats a word. Review All can re-show cards reviewed earlier the same day; it is still capped and still de-duplicated within the batch.
 
 #### Session resume
 - The session state — shuffled pool (as word strings), position, mode, flashcard side, and whether the definition editor was open — is persisted to `localStorage` (`wm_session_<username>`) on every card transition, and the selected user is persisted as `wm_last_user`.
@@ -183,12 +195,37 @@ The app has five screens. Only one is visible at a time. The default screen afte
 
 - The **Due Today** box is tappable: tapping it switches to the Review view and starts a new session (due cards only), as a one-tap shortcut into the core loop.
 
-### 8. Settings — Merriam-Webster API Key
+#### Mastery Projection (ETA)
+The **Mastery Projection** box answers "how long until every word is mature?" It is computed from the current list and the session cap, using two bounds:
+
+```
+pending      = words with interval < 21
+reviewsLeft  = Σ reviewsToMature(interval, easeFactor)   // passes until interval >= 21
+workDays     = ceil(reviewsLeft / cap)                   // throughput bound
+timeDays     = max over pending of daysToMature(interval, easeFactor)  // critical path
+etaDays      = cap > 0 ? max(workDays, timeDays) : timeDays
+finishDate   = today + etaDays
+```
+
+- `reviewsToMature` replays `computeSM2(..., known=true, fullCredit=true)` until `interval >= 21` and returns the number of passes. It returns `0` for already-mature cards and always terminates (interval grows monotonically from `2` onward).
+- `daysToMature` is the same walk but sums the interval that elapses **before** each pass — a card's current interval is the wait it has already been scheduled for. A fresh card gives `0 + 1 + 2 + 5 + 14 = 22` days at the default `easeFactor` 2.5. This is not a universal floor: a lower ease factor crosses 21 sooner in wall-clock terms (`1.88` → `1,2,4,9,21` → 16 days), even though it takes the same number of passes.
+- `etaDays` is the **max** of the two bounds because the finish is gated by whichever is slower: with few words the critical path dominates; with many words throughput dominates.
+- Rendered as `Est. finish <date>` plus `N words to master · M reviews left · K sessions of C`. When every word is mature it reads `🎉 Every word is mature.`; an empty list renders nothing.
+- The label is "sessions", not "days": the cap bounds one session, and the app does not enforce a daily quota (re-opening Review starts the next batch). One session per day is the natural pace, so sessions ≈ days in practice.
+- With `cap = 0` (no cap) the throughput bound is dropped and only the critical path is reported.
+
+### 8. Settings — shared (all-user) settings
+The Settings view (⚙️ in the header) holds **only settings shared by every user on the device**. It carries an `all users` divider and a note stating that scope, and it points to the Stats page for the per-user cap. Per-user settings must not live here — mixing them into one undifferentiated form makes a per-user value read as global.
+
+#### Merriam-Webster API Key
 - A text input accepts the user's Merriam-Webster Collegiate Dictionary API key.
 - Saving writes the key to `localStorage` under `mw_api_key` (global, not per-user).
 - Opening the Settings view pre-fills the input with the currently saved key, if any. The input is masked (type `password`) so the key is never displayed in plain text.
 - A link to [dictionaryapi.com/register/index](https://dictionaryapi.com/register/index) is shown so users can obtain a free key.
 - The key is never sent anywhere other than the Merriam-Webster API endpoint.
+
+#### Cards per session (cap) — not in Settings
+The per-user cap control lives on the **Stats** page (see *Session Cap* under Review). Saving writes the value to `localStorage` under `wm_cap_<username>` (per user) and re-renders Stats so the projection updates immediately. The value is global to the user, not per session — changing it affects the next session started.
 
 ### 6. Reset / Delete
 - "Reset All Progress": after confirmation, reset all entries to default SM-2 values while keeping the words themselves.

@@ -1,10 +1,11 @@
 // Review_Controller — flashcard and writing review session management
 // Depends on: storage.js (words, session, sessionIdx, flipped, correctAnswersInSession,
 //             reviewMode, writingAttempts, writingRevealed, today, daysFromNow, save,
-//             saveSessionSnapshot)
+//             saveSessionSnapshot, getSessionCap)
 //             sm2.js (applyFlashcardSM2, applyWritingSM2)
 //             speech.js (speakWord, speakBtn)
 //             celebration.js (showGoodJob)
+//             settings.js (getSessionCap — called at session start, after all scripts load)
 
 function updateModeToggle() {
   document.getElementById('mode-flashcard').style.background = reviewMode === 'flashcard' ? '#3b82f6' : 'white';
@@ -60,11 +61,31 @@ window.restoreSessionSnapshot = function (snap) {
   return true;
 };
 
-window.startSession = function (all) {
-  if (all === undefined) all = false;
+// Picks the cards for one session: most-overdue first (FIFO, so every word gets fair
+// coverage), then limited to the per-user cap, then shuffled so the batch order varies.
+// Sorting *before* slicing matters: slicing a random sample from a pool that refills
+// daily would re-drill a few cards and starve the rest.
+window.buildSessionPool = function (all) {
   var due = words.filter(function (w) { return w.nextReview <= today(); });
   var pool = all ? [].concat(words) : due;
-  session = pool.sort(function () { return Math.random() - 0.5; });
+  pool.sort(function (a, b) { return a.nextReview - b.nextReview; });
+  var cap = getSessionCap();
+  var batch = cap > 0 ? pool.slice(0, cap) : pool;
+  return batch.sort(function () { return Math.random() - 0.5; });
+};
+
+// Due cards not yet rated in this session. `sessionIdx` is the count of cards already
+// rated (markCard/advanceWriting increment it), so subtracting it from the batch size
+// gives how many of the batch are still pending; the rest of the due pool is backlog.
+window.remainingDueCount = function () {
+  var due = words.filter(function (w) { return w.nextReview <= today(); }).length;
+  var pendingInBatch = Math.max(0, session.length - sessionIdx);
+  return due - pendingInBatch;
+};
+
+window.startSession = function (all) {
+  if (all === undefined) all = false;
+  session = buildSessionPool(all);
   sessionIdx = 0;
   correctAnswersInSession = 0;
   document.getElementById('no-cards-msg').style.display = 'none';
@@ -95,7 +116,13 @@ window.showCard = function () {
   if (!session.length || sessionIdx >= session.length) {
     var next = words.filter(function (w) { return w.nextReview > today(); }).sort(function (a, b) { return a.nextReview - b.nextReview; });
     var nextDate = next.length ? new Date(next[0].nextReview).toLocaleDateString() : '';
-    content.innerHTML = '<div class="word" style="font-size:1.2rem">' + (sessionIdx > 0 ? '✅ Session done!' : '🎉 All caught up!') + '<br><small style="font-weight:400;color:#64748b">' + (nextDate ? 'Next review: ' + nextDate : '') + '</small></div>';
+    // With a cap in place, a finished batch may still leave due cards waiting — say so,
+    // otherwise "Session done!" reads as "nothing left to study".
+    var left = sessionIdx > 0 ? remainingDueCount() : 0;
+    var subtitle = left > 0
+      ? '🕒 ' + left + ' more due — tap 🔄 Restart for the next batch'
+      : (nextDate ? 'Next review: ' + nextDate : '');
+    content.innerHTML = '<div class="word" style="font-size:1.2rem">' + (sessionIdx > 0 ? '✅ Session done!' : '🎉 All caught up!') + '<br><small style="font-weight:400;color:#64748b">' + subtitle + '</small></div>';
     progress.textContent = '';
     actions.style.display = 'none';
     card.onclick = null;
@@ -104,7 +131,12 @@ window.showCard = function () {
   }
 
   var w = session[sessionIdx];
-  progress.textContent = (sessionIdx + 1) + ' / ' + session.length;
+  // Show the backlog alongside the batch position so the cap's effect is visible.
+  // remainingDueCount() already excludes the current (unrated) card, so "3 / 20 · 480
+  // more due" reads as "3rd of this batch, 480 still waiting after this one".
+  var dueLeft = remainingDueCount();
+  progress.textContent = (sessionIdx + 1) + ' / ' + session.length +
+    (dueLeft > 0 ? ' · ' + dueLeft + ' more due' : '');
 
   if (reviewMode === 'writing') {
     writingAttempts = 0;

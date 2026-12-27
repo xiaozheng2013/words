@@ -2,6 +2,14 @@
 
 ---
 
+## [2026-12-26] Cap box showed the previous user's value after switching users
+
+**File(s) affected:** `index.html`, `js/stats.js`, `js/settings.js`, `js/ui.js`, `tests/test_cap.html`
+**Description:** With the cards-per-session cap living on the Settings page, the input was only refreshed when the Settings view was opened. Switching to another user did not re-render it, so the box could display the previous user's cap — and saving would write that number to the wrong user. It looked as though one user's cap "impacted" another's, even though the stored values (`wm_cap_<username>`) were always isolated.
+**Fix:** Moved the cap control off Settings and onto each user's own Stats page, which re-renders on every user switch (`selectUser()` → `renderStats()` → `renderCapControl()`). The box now re-reads `wm_cap_<currentUser>` and re-labels its `👤 <name>` badge every time Stats renders, so it can never show a stale value. Settings now holds only the shared Merriam-Webster key. Added a regression test asserting the box and badge refresh when switching users while already on the Stats page.
+
+---
+
 ## [2026-12-26] White screen when returning to the app from ChatGPT (iOS PWA)
 
 **File(s) affected:** `js/ui.js`, `js/init.js`

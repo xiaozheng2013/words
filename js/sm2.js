@@ -49,3 +49,68 @@ window.applyWritingSM2 = function (wordStr, known, fullCredit) {
   orig.known = result.known;
   save();
 };
+
+// --- Mastery projection (drives the Stats ETA line) ---
+
+// How many more "Know" ratings at full credit until interval reaches the maturity
+// threshold (21 days). Always terminates: interval grows monotonically from 2 onward.
+window.reviewsToMature = function (interval, easeFactor) {
+  var iv = interval || 0;
+  var ef = easeFactor || 2.5;
+  if (iv >= 21) return 0;
+  var passes = 0;
+  while (iv < 21 && passes < 100) {
+    var next = computeSM2(iv, ef, true, true);
+    iv = next.interval;
+    ef = next.easeFactor;
+    passes++;
+  }
+  return passes;
+};
+
+// Elapsed days a single card needs to reach maturity if reviewed exactly on schedule.
+// Each pass is preceded by a wait equal to the card's *current* interval, so that is
+// what accumulates. A fresh card (interval 0) can be reviewed immediately, giving
+// 0 + 1 + 2 + 5 + 14 = 22 days — not 63, which is when its 41-day follow-up falls due.
+window.daysToMature = function (interval, easeFactor) {
+  var iv = interval || 0;
+  var ef = easeFactor || 2.5;
+  if (iv >= 21) return 0;
+  var days = 0;
+  var passes = 0;
+  while (iv < 21 && passes < 100) {
+    days += iv;
+    var next = computeSM2(iv, ef, true, true);
+    iv = next.interval;
+    ef = next.easeFactor;
+    passes++;
+  }
+  return days;
+};
+
+// Estimates when every word can be mature.
+//   workDays = total remaining reviews / cap  (throughput bound)
+//   timeDays = the longest single card's schedule (critical-path bound)
+// The finish is gated by whichever is slower, so the estimate is their max.
+// cap <= 0 means "no cap" -> throughput is unbounded, only the critical path counts.
+window.estimateMastery = function (wordList, cap) {
+  var list = wordList || [];
+  var pending = list.filter(function (w) { return (w.interval || 0) < 21; });
+  var totalReviews = 0;
+  var criticalPath = 0;
+  pending.forEach(function (w) {
+    totalReviews += reviewsToMature(w.interval, w.easeFactor);
+    var d = daysToMature(w.interval, w.easeFactor);
+    if (d > criticalPath) criticalPath = d;
+  });
+  var sessions = cap > 0 ? Math.ceil(totalReviews / cap) : 0;
+  var etaDays = cap > 0 ? Math.max(sessions, criticalPath) : criticalPath;
+  return {
+    pending: pending.length,
+    totalReviews: totalReviews,
+    sessions: sessions,
+    criticalPathDays: criticalPath,
+    etaDays: etaDays,
+    finishDate: pending.length ? daysFromNow(etaDays) : null
+  };
+};

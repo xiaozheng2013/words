@@ -37,6 +37,10 @@ window.saveSessionSnapshot = (snap) => localStorage.setItem(sessionKey(), JSON.s
 window.loadSessionSnapshot = () => JSON.parse(localStorage.getItem(sessionKey()) || 'null');
 window.clearSessionSnapshot = () => localStorage.removeItem(sessionKey());
 
+// --- Per-user session cap key (value read/written by settings.js) ---
+window.capKey = () => 'wm_cap_' + currentUser;
+window.defaultSessionCap = 50;
+
 // --- Legacy migration ---
 window.migrateLegacy = function () {
   const legacy = localStorage.getItem('wm_words');

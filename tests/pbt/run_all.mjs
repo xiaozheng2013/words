@@ -9,6 +9,7 @@ const DIR = dirname(fileURLToPath(import.meta.url));
 const suites = [
   'sm2.test.mjs',
   'stats.test.mjs',
+  'cap.test.mjs',
   'export.test.mjs',
   'storage.test.mjs',
   'smoke.test.mjs'

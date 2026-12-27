@@ -46,6 +46,7 @@ const suites = [
   { file: 'tests/test_def_edit.html',       count: 14 },
   { file: 'tests/test_ask_ai.html',         count: 13 },
   { file: 'tests/test_resume.html',         count: 18 },
+  { file: 'tests/test_cap.html',            count: 39 },
 ];
 
 let allPass = true;

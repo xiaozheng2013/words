@@ -2,6 +2,21 @@
 
 ---
 
+## v1.8.0 — Session Cap & Mastery Projection
+
+### Summary
+Makes a large word list manageable. You can now set how many cards one review session shows, and the Stats screen tells you when you can realistically expect to finish — so a big list stops feeling endless. Sessions always start with the most overdue cards, so nothing gets starved while you work through the backlog.
+
+### New Features
+- **Cards per session cap** — set it in the **Cards per session** box on your own **Stats** page (1–1000, default 50). It sits there rather than in Settings because it's yours alone: the box carries a `👤 <name>` badge, and Settings now holds only what's shared by everyone (the Merriam-Webster key). A session shows at most that many cards; due cards beyond the cap wait for the next session instead of piling into one.
+- **Most-overdue-first batching** — the cap is filled from the most overdue cards before the batch is shuffled. Previously a random sample could re-drill a few words for weeks while others never came up; now every word gets its turn.
+- **Backlog in the progress line** — during a session the counter reads `3 / 20 · 480 more due`, so the cap's effect is visible as you work.
+- **Honest session end** — when a capped session finishes but due cards remain, the app says `🕒 N more due — tap 🔄 Restart for the next batch` instead of "All caught up!".
+- **Mastery Projection** — a new Stats box estimates the finish date for your whole list at your current pace, showing words remaining, reviews left, and how many sessions that takes (e.g. `15 sessions of 20`). It accounts for how long each word still needs to mature, so the date is never optimistic. It sits directly above the cap control, so you can change the number and see the date move.
+- **Review All respects the cap** — the Review All button no longer dumps the entire list into one session.
+
+---
+
 ## v1.7.1 — Fix White Screen When Returning to the App (iPhone)
 
 ### Summary

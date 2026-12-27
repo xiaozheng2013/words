@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test: Session Cap, FIFO Batching, Mastery Projection</title>
+  <style>
+    body { font-family: sans-serif; padding: 2rem; }
+    .pass { color: green; } .fail { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Test: Session Cap, FIFO Batching, Mastery Projection</h2>
+  <ul id="results"></ul>
+
+  <!-- Embed the app in a hidden iframe -->
+  <iframe id="app" src="../index.html" style="display:none" width="600" height="800"></iframe>
+
+  <script>
+    const results = document.getElementById('results');
+
+    function assert(desc, condition) {
+      const li = document.createElement('li');
+      li.className = condition ? 'pass' : 'fail';
+      li.textContent = (condition ? '✅ PASS' : '❌ FAIL') + ': ' + desc;
+      results.appendChild(li);
+    }
+
+    const DAY = 86400000;
+
+    function makeWord(name, interval, nextReview) {
+      return { word: name, def: 'def of ' + name, known: interval >= 21, interval: interval, easeFactor: 2.5, nextReview: nextReview };
+    }
+
+    document.getElementById('app').addEventListener('load', function onLoad() {
+      const win = document.getElementById('app').contentWindow;
+      const doc = document.getElementById('app').contentDocument;
+      const today = win.today();
+
+      // Setup: one user, 12 due words with staggered overdue dates + 3 future words
+      const words = [];
+      for (let i = 0; i < 12; i++) words.push(makeWord('due' + i, 0, today - i * DAY));
+      words.push(makeWord('future1', 0, today + 2 * DAY));
+      words.push(makeWord('future2', 0, today + 5 * DAY));
+      words.push(makeWord('future3', 0, today + 9 * DAY));
+
+      win.localStorage.setItem('wm_users', JSON.stringify(['Alice']));
+      win.localStorage.setItem('wm_words_Alice', JSON.stringify(words));
+      win.selectUser('Alice');
+
+      // --- Defaults ---
+      assert('Default cap is 50 when unset', win.getSessionCap() === 50);
+
+      // --- Cap is respected ---
+      doc.getElementById('cap-input').value = '5';
+      win.saveSessionCap();
+      assert('Saved cap reads back as 5', win.getSessionCap() === 5);
+      assert('Cap is persisted under the per-user key', win.localStorage.getItem('wm_cap_Alice') === '5');
+
+      win.startSession();
+      assert('Session length equals the cap (5)', win.session.length === 5);
+      assert('Progress text shows batch position and backlog', doc.getElementById('progress-text').textContent.trim() === '1 / 5 · 7 more due');
+
+      // --- FIFO: most overdue first, before the shuffle ---
+      // due0 is today, due11 is 11 days overdue — ascending nextReview picks the oldest first.
+      const picked = win.session.map(w => w.word).sort();
+      const expected = ['due7', 'due8', 'due9', 'due10', 'due11'].sort();
+      assert('Capped batch contains the 5 most overdue cards', JSON.stringify(picked) === JSON.stringify(expected));
+
+      // --- No duplicates, due-only ---
+      assert('Capped batch has no duplicate words', new Set(win.session.map(w => w.word)).size === win.session.length);
+      assert('Capped due session excludes future cards', win.session.every(w => w.nextReview <= today));
+
+      // --- Remaining due count surfaces the backlog ---
+      assert('Remaining due count is 7 after a 5-card batch', win.remainingDueCount() === 7);
+
+      // --- Completing the batch reports the backlog, not "all caught up" ---
+      for (let i = 0; i < 5; i++) win.markCard(true);
+      const doneText = doc.getElementById('card-content').textContent;
+      assert('Completion message reports remaining due cards', /Session done/.test(doneText) && /more due/.test(doneText));
+
+      // --- Review All is capped too, and still unique ---
+      win.startSession(true);
+      assert('Review All respects the cap', win.session.length === 5);
+      assert('Review All has no duplicate words', new Set(win.session.map(w => w.word)).size === win.session.length);
+
+      // --- Cap change takes effect on the next session ---
+      doc.getElementById('cap-input').value = '3';
+      win.saveSessionCap();
+      win.startSession();
+      assert('New cap applies on the next session start', win.session.length === 3);
+
+      // --- Invalid cap is rejected and does not overwrite the stored value ---
+      doc.getElementById('cap-input').value = '0';
+      win.saveSessionCap();
+      assert('Invalid cap (0) is rejected', win.getSessionCap() === 3);
+      assert('Invalid cap shows an inline error', doc.getElementById('cap-msg').textContent.length > 0);
+
+      doc.getElementById('cap-input').value = 'abc';
+      win.saveSessionCap();
+      assert('Non-numeric cap is rejected', win.getSessionCap() === 3);
+
+      // --- The cap control lives on the user's own Stats page ---
+      doc.querySelector('nav button[onclick="showView(\'stats\')"]').click();
+      assert('Stats page holds the cap control', !!doc.querySelector('#view-stats #cap-input'));
+      assert('Settings no longer holds the cap control', !doc.querySelector('#view-settings #cap-input'));
+      assert('Stats prefills the cap input', doc.getElementById('cap-input').value === '3');
+      assert('Cap badge names the active user', doc.getElementById('cap-user-label').textContent.includes('Alice'));
+      assert('Scope note says the cap is per-user', /Your cap alone/.test(doc.getElementById('cap-scope-note').textContent) && /Alice/.test(doc.getElementById('cap-scope-note').textContent));
+
+      // --- Settings is now shared-settings only ---
+      doc.querySelector('.icon-btn').click();
+      const dividers = Array.from(doc.querySelectorAll('#view-settings .divider')).map(d => d.textContent.trim());
+      assert('Settings has an "all users" group', dividers.includes('all users'));
+      assert('Settings has no per-user group left', !dividers.includes('this user'));
+      assert('Settings points to the Stats page for the cap', /Stats/.test(doc.getElementById('view-settings').textContent));
+
+      // --- Switching users shows that user's own cap, never a stale one ---
+      win.localStorage.setItem('wm_users', JSON.stringify(['Alice', 'Bob']));
+      win.localStorage.setItem('wm_words_Bob', JSON.stringify([]));
+      win.localStorage.setItem('wm_cap_Bob', '7');
+      win.selectUser('Bob');
+      assert('Switching user re-reads that user\'s cap', doc.getElementById('cap-input').value === '7');
+      assert('Switching user re-labels the cap badge', doc.getElementById('cap-user-label').textContent.includes('Bob'));
+      assert('Saving Bob\'s cap leaves Alice\'s untouched', (function () {
+        doc.getElementById('cap-input').value = '9';
+        win.saveSessionCap();
+        return win.localStorage.getItem('wm_cap_Bob') === '9' && win.localStorage.getItem('wm_cap_Alice') === '3';
+      })());
+
+      win.selectUser('Alice');
+
+      // --- Regression: switching users while already ON Stats must refresh the box ---
+      // (the bug this guards: the cap box kept the previous user's number because
+      // nothing re-rendered it on the user switch)
+      win.localStorage.setItem('wm_cap_Alice', '11');
+      win.selectUser('Alice');
+      const aliceOnStats = doc.getElementById('cap-input').value;
+      win.selectUser('Bob');
+      const bobOnStats = doc.getElementById('cap-input').value;
+      assert('Cap box refreshes when switching users while on Stats',
+        aliceOnStats === '11' && bobOnStats === '9');
+      assert('Badge refreshes alongside the value',
+        doc.getElementById('cap-user-label').textContent.includes('Bob'));
+
+      win.localStorage.setItem('wm_cap_Alice', '3');
+      win.selectUser('Alice');
+
+      // --- Projection math ---
+      assert('Mature cards need 0 more reviews', win.reviewsToMature(21, 2.5) === 0);
+      assert('A fresh card needs 5 passes to mature', win.reviewsToMature(0, 2.5) === 5);
+      assert('A fresh card needs at least 22 days', win.daysToMature(0, 2.5) >= 22);
+
+      const est = win.estimateMastery(win.words, 3);
+      assert('Projection counts every immature word', est.pending === 15);
+      assert('Projection ETA is max(throughput, critical path)',
+        est.etaDays === Math.max(Math.ceil(est.totalReviews / 3), est.criticalPathDays));
+
+      // --- The cap control sits on Stats, next to the projection it drives ---
+      doc.querySelector('nav button[onclick="showView(\'stats\')"]').click();
+      const etaText = doc.getElementById('stat-eta').textContent;
+      assert('Stats renders the estimated finish date', /Est\. finish/.test(etaText));
+      assert('Stats projection mentions sessions at the cap', /of 3/.test(etaText) && /session/.test(etaText));
+      assert('Cap control sits on the same page as the projection',
+        doc.getElementById('view-stats').contains(doc.getElementById('cap-input')) &&
+        doc.getElementById('view-stats').contains(doc.getElementById('stat-eta')));
+      assert('Scope note restates the current cap', /at most 3 cards/.test(doc.getElementById('cap-scope-note').textContent));
+
+      // Saving re-renders the page, so the note and projection restate the new number
+      doc.getElementById('cap-input').value = '4';
+      win.saveSessionCap();
+      assert('Saving a new cap updates the scope note immediately',
+        /at most 4 cards/.test(doc.getElementById('cap-scope-note').textContent));
+    });
+  </script>
+</body>
+</html>
