@@ -108,7 +108,7 @@ test('index.html has no inline <script> blocks (only src references)', () => {
 });
 
 test('index.html references css/styles.css', () => {
-  assert(html.includes('href="css/styles.css"'), 'Missing stylesheet link');
+  assert(/href="css\/styles\.css\?v=[^"]+"/.test(html), 'Missing versioned stylesheet link (css/styles.css?v=...)');
 });
 
 test('index.html nav is a bottom tab bar with exactly 4 view tabs', () => {
@@ -160,7 +160,7 @@ test('Definition editors auto-expand and use 1rem font (mobile editing)', () => 
 });
 
 test('Script tags appear in correct dependency order', () => {
-  const scriptMatches = [...html.matchAll(/src="js\/([^"]+)"/g)].map(m => m[1]);
+  const scriptMatches = [...html.matchAll(/src="js\/([^"?]+)(?:\?[^"]*)?"/g)].map(m => m[1]);
   assert(scriptMatches.length === expectedJsFiles.length,
     `Expected ${expectedJsFiles.length} script tags, found ${scriptMatches.length}`);
 
@@ -168,6 +168,30 @@ test('Script tags appear in correct dependency order', () => {
     assert(scriptMatches[i] === expectedJsFiles[i],
       `Script at position ${i}: expected "${expectedJsFiles[i]}", got "${scriptMatches[i]}"`);
   }
+});
+
+// Cache-busting: every local asset must carry the same ?v= version, and it must match
+// the newest release in docs/RELEASE.md. Without this, browsers can mix a new
+// index.html with stale cached JS (heuristic caching) and run a broken Frankenstein
+// build — the root cause of the 2026-12-26 "cap leaks across profiles" report.
+test('All local assets carry the same cache-busting ?v= version', () => {
+  const refs = [...html.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)(?:\?v=([^"]*))?"/g)];
+  assert(refs.length >= expectedJsFiles.length + 1,
+    `Expected at least ${expectedJsFiles.length + 1} js/css refs, found ${refs.length}`);
+  const unversioned = refs.filter(m => !m[2]).map(m => m[1]);
+  assert(unversioned.length === 0, `Local assets missing ?v= : ${unversioned.join(', ')}`);
+  const versions = [...new Set(refs.map(m => m[2]))];
+  assert(versions.length === 1, `Mixed asset versions: ${versions.join(', ')}`);
+});
+
+test('Asset version matches the newest docs/RELEASE.md version', () => {
+  const release = readFileSync(join(DIR, 'docs', 'RELEASE.md'), 'utf8');
+  const latest = release.match(/^## v(\d+\.\d+\.\d+)/m);
+  assert(latest, 'No version heading found in docs/RELEASE.md');
+  const m = html.match(/src="js\/[^"?]+\?v=([^"]+)"/);
+  assert(m, 'No versioned script tag found');
+  assert(m[1] === latest[1],
+    `index.html assets use ?v=${m[1]} but latest release is v${latest[1]} — bump the ?v= in index.html`);
 });
 
 console.log('\n── Smoke Tests: PWA Meta Tags ──\n');

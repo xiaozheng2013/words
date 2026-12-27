@@ -2,6 +2,16 @@
 
 ---
 
+## v1.8.1 — Updates Reliably Reach Your Device
+
+### Summary
+Fixes a case where the app on your device could keep running old code after an update — or worse, mix old and new files — making features behave erratically (for example, the cards-per-session setting appearing to leak between profiles). The app's files are now version-stamped, so every update arrives complete and intact.
+
+### New Features
+- **Versioned app files** — every script and stylesheet the app loads now carries the release version in its URL. When your device picks up a new version of the app, all of its code is guaranteed to come from that same release — no more stale-file mix-ups after an update.
+
+---
+
 ## v1.8.0 — Session Cap & Mastery Projection
 
 ### Summary

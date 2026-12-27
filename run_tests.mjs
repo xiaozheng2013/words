@@ -10,7 +10,8 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 
 const server = createServer((req, res) => {
   try {
-    const file = join(DIR, req.url === '/' ? 'index.html' : req.url);
+    const path = req.url.split('?')[0]; // strip cache-busting ?v= queries
+    const file = join(DIR, path === '/' ? 'index.html' : path);
     const data = readFileSync(file);
     res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'text/plain' });
     res.end(data);

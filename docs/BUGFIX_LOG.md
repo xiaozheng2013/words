@@ -2,6 +2,22 @@
 
 ---
 
+## [2026-12-26] Stale cached JS mixed with new HTML — cap appeared to leak across profiles
+
+**File(s) affected:** `index.html`, `run_tests.mjs`, `tests/pbt/smoke.test.mjs`
+**Description:** After the per-profile cap fix (see below) shipped, the bug still "existed" for the user: one profile's cap value appeared on another profile. Root cause was not app logic but browser caching. The app ships as unversioned static files, which browsers cache heuristically (longer for files not modified recently). A client could therefore load the new `index.html` (cap control on the Stats page) together with a pre-fix cached `js/settings.js` (no `getSessionCap`) — or keep running the entire pre-fix build (cap on the Settings page, which showed the previous user's value). Verified live: in an affected browser tab the Save click did nothing (`saveSessionCap` undefined) and the script resource loaded with `transferSize: 0` (from cache), while a cache-bypassing fetch of the same URL returned the new file.
+**Fix:** Version-stamped every local asset reference in `index.html` (`js/*.js?v=1.8.1`, `css/styles.css?v=1.8.1`), so a fresh `index.html` atomically forces fresh code — mixed builds become impossible. The version must match the newest `docs/RELEASE.md` heading; the smoke suite now asserts uniformity of the `?v=` across all assets and equality with the latest release version. `run_tests.mjs` now strips query strings when resolving files. Clients stuck on a mixed build need one hard reload (Ctrl/Cmd+Shift+R) to pick up the versioned `index.html`.
+
+---
+
+## [2026-12-26] Flaky cap property test generated word lists the app can never have
+
+**File(s) affected:** `tests/pbt/cap.test.mjs`
+**Description:** "Property 6: session batch never duplicates a word" failed intermittently (about 1 in 3 full-suite runs) with counterexamples like two identical `"Z?"` records. The generator built arbitrary word arrays, which can contain duplicate `word` strings — an input the app can never produce, because word uniqueness (case-insensitive) is enforced at every add/import/restore path. The duplicates came from the generated input, not from `buildSessionPool`.
+**Fix:** Constrained that property's generator to `fc.uniqueArray(..., { selector: (w) => w.word.toLowerCase() })` so generated lists respect the app's uniqueness invariant. The assertion itself is unchanged. Verified with 5 consecutive full PBT runs, all green.
+
+---
+
 ## [2026-12-26] Cap box showed the previous user's value after switching users
 
 **File(s) affected:** `index.html`, `js/stats.js`, `js/settings.js`, `js/ui.js`, `tests/test_cap.html`

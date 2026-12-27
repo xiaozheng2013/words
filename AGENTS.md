@@ -62,11 +62,13 @@ Both suites must pass before a change is considered done.
 ## Definition of done for every change
 
 1. Update `docs/SPEC.md` for a feature/behavior change, or append to `docs/BUGFIX_LOG.md` for a bug
-   fix (exact format in `.cursor/rules/10-post-change-checklist.mdc`). User-visible changes also get
-   a `docs/RELEASE.md` entry.
-2. Add a test covering the new or fixed behavior.
-3. Run both suites until green.
-4. Report changed files, doc updates, and test results.
+ fix (exact format in `.cursor/rules/10-post-change-checklist.mdc`). User-visible changes also get
+ a `docs/RELEASE.md` entry.
+2. For every release, bump the `?v=` cache-busting version on all `js/` and `css/` references in
+ `index.html` to match the new `docs/RELEASE.md` version (the smoke suite enforces both).
+3. Add a test covering the new or fixed behavior.
+4. Run both suites until green.
+5. Report changed files, doc updates, and test results.
 
 ## Rules index
 

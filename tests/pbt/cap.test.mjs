@@ -126,7 +126,10 @@ runProperty('Property 6: session batch never exceeds the cap', () => {
 runProperty('Property 6: session batch never duplicates a word', () => {
   fc.assert(
     fc.property(
-      fc.array(wordArb, { minLength: 0, maxLength: 60 }),
+      // Word lists are unique case-insensitively by invariant (enforced at every
+      // add/import/restore path), so the generator must respect that — a random
+      // array with duplicate word strings is an input the app can never produce.
+      fc.uniqueArray(wordArb, { minLength: 0, maxLength: 60, selector: (w) => w.word.toLowerCase() }),
       fc.integer({ min: 1, max: 60 }),
       (words, cap) => {
         const batch = buildSessionPool(words, false, cap);
