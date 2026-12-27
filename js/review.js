@@ -61,24 +61,66 @@ window.restoreSessionSnapshot = function (snap) {
   return true;
 };
 
-// Picks the cards for one session: most-overdue first (FIFO, so every word gets fair
-// coverage), then limited to the per-user cap, then shuffled so the batch order varies.
-// Sorting *before* slicing matters: slicing a random sample from a pool that refills
-// daily would re-drill a few cards and starve the rest.
-window.buildSessionPool = function (all) {
-  var due = words.filter(function (w) { return w.nextReview <= today(); });
-  var pool = all ? [].concat(words) : due;
-  pool.sort(function (a, b) { return a.nextReview - b.nextReview; });
-  var cap = getSessionCap();
-  var batch = cap > 0 ? pool.slice(0, cap) : pool;
-  return batch.sort(function () { return Math.random() - 0.5; });
+// Active learning set under the per-user cap.
+// - In-progress words (0 < interval < 21) always stay — they already occupy a slot,
+//   even if the user later lowers the cap.
+// - Brand-new words (interval === 0) that are already due fill remaining slots,
+//   most-overdue first. A new word only enters after a slot frees (a word matures).
+// - Mature words (interval >= 21) are not part of the learning set; they review
+//   separately whenever due.
+// cap <= 0 means no limit: every immature word is admitted.
+window.buildLearningSet = function (wordList, cap) {
+  var list = wordList || words;
+  var inProgress = list.filter(function (w) {
+    var iv = w.interval || 0;
+    return iv > 0 && iv < 21;
+  });
+  var brandNewDue = list.filter(function (w) {
+    return (w.interval || 0) === 0 && w.nextReview <= today();
+  }).sort(function (a, b) {
+    if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
+    return String(a.word || '').localeCompare(String(b.word || ''));
+  });
+  if (!(cap > 0)) return inProgress.concat(brandNewDue);
+  var slots = Math.max(0, cap - inProgress.length);
+  return inProgress.concat(brandNewDue.slice(0, slots));
 };
 
-// Due cards not yet rated in this session. `sessionIdx` is the count of cards already
-// rated (markCard/advanceWriting increment it), so subtracting it from the batch size
-// gives how many of the batch are still pending; the rest of the due pool is backlog.
+// Brand-new due words that are blocked because every learning slot is full.
+window.waitingNewCount = function () {
+  var cap = getSessionCap();
+  if (!(cap > 0)) return 0;
+  var inProgress = words.filter(function (w) {
+    var iv = w.interval || 0;
+    return iv > 0 && iv < 21;
+  }).length;
+  var brandNewDue = words.filter(function (w) {
+    return (w.interval || 0) === 0 && w.nextReview <= today();
+  }).length;
+  var admitted = Math.min(brandNewDue, Math.max(0, cap - inProgress));
+  return brandNewDue - admitted;
+};
+
+// Cards eligible for a session: the learning set plus any mature words.
+// Due mode keeps only nextReview <= today; Review All includes the whole eligible set.
+// Order: most-overdue first, then shuffled so the session order still varies.
+window.buildSessionPool = function (all) {
+  var cap = getSessionCap();
+  var learning = buildLearningSet(words, cap);
+  var mature = words.filter(function (w) { return (w.interval || 0) >= 21; });
+  var eligible = learning.concat(mature);
+  var pool = all ? eligible : eligible.filter(function (w) { return w.nextReview <= today(); });
+  pool.sort(function (a, b) { return a.nextReview - b.nextReview; });
+  return pool.sort(function () { return Math.random() - 0.5; });
+};
+
+// Actionable due cards not yet rated in this session (learning set + mature only).
+// Brand-new words still waiting for a free slot are counted separately via waitingNewCount.
 window.remainingDueCount = function () {
-  var due = words.filter(function (w) { return w.nextReview <= today(); }).length;
+  var cap = getSessionCap();
+  var learning = buildLearningSet(words, cap);
+  var mature = words.filter(function (w) { return (w.interval || 0) >= 21; });
+  var due = learning.concat(mature).filter(function (w) { return w.nextReview <= today(); }).length;
   var pendingInBatch = Math.max(0, session.length - sessionIdx);
   return due - pendingInBatch;
 };
@@ -116,12 +158,15 @@ window.showCard = function () {
   if (!session.length || sessionIdx >= session.length) {
     var next = words.filter(function (w) { return w.nextReview > today(); }).sort(function (a, b) { return a.nextReview - b.nextReview; });
     var nextDate = next.length ? new Date(next[0].nextReview).toLocaleDateString() : '';
-    // With a cap in place, a finished batch may still leave due cards waiting — say so,
-    // otherwise "Session done!" reads as "nothing left to study".
+    // Prefer actionable backlog; otherwise explain that new words are gated by the
+    // learning-set cap until one of the current words reaches mature.
     var left = sessionIdx > 0 ? remainingDueCount() : 0;
+    var waiting = waitingNewCount();
     var subtitle = left > 0
-      ? '🕒 ' + left + ' more due — tap 🔄 Restart for the next batch'
-      : (nextDate ? 'Next review: ' + nextDate : '');
+      ? '🕒 ' + left + ' more due — tap 🔄 Restart to continue'
+      : (waiting > 0
+        ? '🔒 ' + waiting + ' word' + (waiting === 1 ? '' : 's') + ' waiting — master one to unlock a new one'
+        : (nextDate ? 'Next review: ' + nextDate : ''));
     content.innerHTML = '<div class="word" style="font-size:1.2rem">' + (sessionIdx > 0 ? '✅ Session done!' : '🎉 All caught up!') + '<br><small style="font-weight:400;color:#64748b">' + subtitle + '</small></div>';
     progress.textContent = '';
     actions.style.display = 'none';
@@ -131,12 +176,10 @@ window.showCard = function () {
   }
 
   var w = session[sessionIdx];
-  // Show the backlog alongside the batch position so the cap's effect is visible.
-  // remainingDueCount() already excludes the current (unrated) card, so "3 / 20 · 480
-  // more due" reads as "3rd of this batch, 480 still waiting after this one".
-  var dueLeft = remainingDueCount();
+  // Show waiting new words beside the session position so the learning-set cap is visible.
+  var waiting = waitingNewCount();
   progress.textContent = (sessionIdx + 1) + ' / ' + session.length +
-    (dueLeft > 0 ? ' · ' + dueLeft + ' more due' : '');
+    (waiting > 0 ? ' · ' + waiting + ' waiting' : '');
 
   if (reviewMode === 'writing') {
     writingAttempts = 0;

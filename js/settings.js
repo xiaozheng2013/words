@@ -15,8 +15,10 @@ window.saveMWKey = function () {
   setTimeout(function () { msg.textContent = ''; }, 2000);
 };
 
-// --- Session cap (per user) ---
+// --- Learning-set cap (per user) ---
 // Stored as a raw number string under wm_cap_<username>. 0 means "no cap".
+// The value is how many immature words may be in the active learning set at once;
+// a brand-new word enters only after one of those reaches mature (interval >= 21).
 // Values are clamped to 1..1000; a missing/invalid value falls back to the default.
 // The control itself lives on the user's own Stats page (js/stats.js renderCapControl);
 // only the read/write helpers stay here so this module remains a dependency-free leaf.

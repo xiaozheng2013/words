@@ -1,5 +1,5 @@
 // Stats_Renderer — computes and renders statistics, reset/delete actions,
-// and the per-user session-cap control (this is each user's own page)
+// and the per-user learning-set cap control (this is each user's own page)
 // Depends on: storage.js (words, today, daysFromNow, save, currentUser, defaultSessionCap)
 //             sm2.js (estimateMastery)
 //             settings.js (getSessionCap)
@@ -33,16 +33,17 @@ window.renderCapControl = function () {
   input.value = cap;
   badge.textContent = '👤 ' + name;
   note.textContent = cap > 0
-    ? 'Your cap alone — ' + name + "'s sessions show at most " + cap + ' cards, always starting ' +
-      'with the most overdue. Other users keep their own (default ' + defaultSessionCap + '). ' +
-      'Cards beyond the cap stay due for the next session (tap 🔄 Restart).'
-    : 'Your cap alone — set to 0, so every due card goes into one session. ' +
-      'Enter a number to cap it; other users keep their own (default ' + defaultSessionCap + ').';
+    ? 'Your cap alone — ' + name + ' learns at most ' + cap + ' words at a time. ' +
+      'Those words stay until one is mastered (interval ≥ 21); only then does a new ' +
+      'word take its place. Other users keep their own (default ' + defaultSessionCap + ').'
+    : 'Your cap alone — set to 0, so every new word can enter at once. ' +
+      'Enter a number to focus on a smaller set; other users keep their own (default ' +
+      defaultSessionCap + ').';
 };
 
-// Estimated finish line for the whole list at the current per-session cap.
-// Gated by the slower of two bounds: total remaining reviews / cap, and the
-// longest single card's schedule (22 days minimum for a brand-new word).
+// Estimated finish line for the whole list at the current learning-set cap.
+// Simulates parallel slots: at most `cap` immature words advance at once; a brand-new
+// word starts only when a slot frees after mastery.
 window.renderProjection = function () {
   const el = document.getElementById('stat-eta');
   if (!el) return;
@@ -55,7 +56,7 @@ window.renderProjection = function () {
   }
   const date = new Date(est.finishDate).toLocaleDateString();
   const pace = cap > 0
-    ? est.sessions + ' session' + (est.sessions === 1 ? '' : 's') + ' of ' + cap
+    ? 'learning ' + cap + ' at a time'
     : 'no cap set';
   el.innerHTML =
     'Est. finish <strong>' + date + '</strong>' +

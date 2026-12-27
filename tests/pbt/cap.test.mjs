@@ -1,5 +1,5 @@
-// Property-based tests for session-cap batching and mastery projection
-// Feature: session-cap, Property 6: batch selection, Property 7: mastery projection
+// Property-based tests for learning-set cap and mastery projection
+// Feature: learning-set-cap, Property 6: learning-set selection, Property 7: mastery projection
 import fc from 'fast-check';
 
 const today = () => new Date().setHours(0, 0, 0, 0);
@@ -59,25 +59,71 @@ function estimateMastery(wordList, cap) {
   const pending = list.filter((w) => (w.interval || 0) < 21);
   let totalReviews = 0;
   let criticalPath = 0;
+  const inProgress = [];
+  const brandNew = [];
   pending.forEach((w) => {
     totalReviews += reviewsToMature(w.interval, w.easeFactor);
     const d = daysToMature(w.interval, w.easeFactor);
     if (d > criticalPath) criticalPath = d;
+    if ((w.interval || 0) > 0) inProgress.push(w);
+    else brandNew.push(w);
   });
-  const sessions = cap > 0 ? Math.ceil(totalReviews / cap) : 0;
-  const etaDays = cap > 0 ? Math.max(sessions, criticalPath) : criticalPath;
-  return { pending: pending.length, totalReviews, sessions, criticalPathDays: criticalPath, etaDays };
+  brandNew.sort((a, b) => {
+    if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
+    return String(a.word || '').localeCompare(String(b.word || ''));
+  });
+
+  const active = inProgress.map((w) => ({ doneAt: daysToMature(w.interval, w.easeFactor) }));
+  const queue = brandNew.map((w) => daysToMature(w.interval, w.easeFactor));
+  let time = 0;
+  if (!(cap > 0)) {
+    queue.forEach((d) => active.push({ doneAt: d }));
+    queue.length = 0;
+  }
+  while (active.length || queue.length) {
+    while (queue.length && (cap <= 0 || active.length < cap)) {
+      active.push({ doneAt: time + queue.shift() });
+    }
+    if (!active.length) break;
+    active.sort((a, b) => a.doneAt - b.doneAt);
+    time = active.shift().doneAt;
+  }
+
+  const waves = cap > 0 ? Math.ceil(pending.length / cap) : 0;
+  return {
+    pending: pending.length,
+    totalReviews,
+    sessions: waves,
+    criticalPathDays: criticalPath,
+    etaDays: time
+  };
 }
 
-// --- Mirror of js/review.js buildSessionPool ---
+// --- Mirrors of js/review.js learning-set helpers ---
 
-function buildSessionPool(words, all, cap, rng) {
-  const due = words.filter((w) => w.nextReview <= today());
-  const pool = all ? [...words] : due;
+function buildLearningSet(words, cap) {
+  const inProgress = words.filter((w) => {
+    const iv = w.interval || 0;
+    return iv > 0 && iv < 21;
+  });
+  const brandNewDue = words
+    .filter((w) => (w.interval || 0) === 0 && w.nextReview <= today())
+    .sort((a, b) => {
+      if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
+      return String(a.word || '').localeCompare(String(b.word || ''));
+    });
+  if (!(cap > 0)) return inProgress.concat(brandNewDue);
+  const slots = Math.max(0, cap - inProgress.length);
+  return inProgress.concat(brandNewDue.slice(0, slots));
+}
+
+function buildSessionPool(words, all, cap) {
+  const learning = buildLearningSet(words, cap);
+  const mature = words.filter((w) => (w.interval || 0) >= 21);
+  const eligible = learning.concat(mature);
+  const pool = all ? eligible : eligible.filter((w) => w.nextReview <= today());
   pool.sort((a, b) => a.nextReview - b.nextReview);
-  const batch = cap > 0 ? pool.slice(0, cap) : pool;
-  // Deterministic stand-in for the shuffle: reversal is order-changing but stable
-  return rng ? batch.sort(() => rng() - 0.5) : batch;
+  return pool;
 }
 
 let passed = 0;
@@ -104,38 +150,112 @@ const wordArb = fc.record({
   nextReview: fc.integer({ min: today() - 90 * 86400000, max: today() + 90 * 86400000 })
 });
 
-// --- Property 6: batch selection ---
+const uniqueWordsArb = fc.uniqueArray(wordArb, {
+  minLength: 0,
+  maxLength: 60,
+  selector: (w) => w.word.toLowerCase()
+});
 
-runProperty('Property 6: session batch never exceeds the cap', () => {
+// --- Property 6: learning-set selection ---
+
+runProperty('Property 6: brand-new admissions never push the learning set past the cap', () => {
   fc.assert(
-    fc.property(
-      fc.array(wordArb, { minLength: 0, maxLength: 60 }),
-      fc.integer({ min: 1, max: 60 }),
-      fc.boolean(),
-      (words, cap, all) => {
-        const batch = buildSessionPool(words, all, cap);
-        if (batch.length > cap) {
-          throw new Error(`batch=${batch.length} exceeded cap=${cap}`);
-        }
+    fc.property(uniqueWordsArb, fc.integer({ min: 1, max: 60 }), (words, cap) => {
+      const learning = buildLearningSet(words, cap);
+      const inProgress = words.filter((w) => {
+        const iv = w.interval || 0;
+        return iv > 0 && iv < 21;
+      }).length;
+      // In-progress words may already exceed the cap (user lowered it); brand-new
+      // admissions must not grow the set beyond max(cap, inProgress).
+      const limit = Math.max(cap, inProgress);
+      if (learning.length > limit) {
+        throw new Error(`learning set ${learning.length} exceeded limit ${limit} (cap=${cap}, inProgress=${inProgress})`);
       }
-    ),
+      const brandNewInSet = learning.filter((w) => (w.interval || 0) === 0).length;
+      const slots = Math.max(0, cap - inProgress);
+      if (brandNewInSet > slots) {
+        throw new Error(`admitted ${brandNewInSet} brand-new words into only ${slots} free slots`);
+      }
+    }),
     { numRuns: 200 }
   );
 });
 
-runProperty('Property 6: session batch never duplicates a word', () => {
+runProperty('Property 6: in-progress words always stay in the learning set', () => {
+  fc.assert(
+    fc.property(uniqueWordsArb, fc.integer({ min: 1, max: 60 }), (words, cap) => {
+      const learning = buildLearningSet(words, cap);
+      const names = new Set(learning.map((w) => w.word));
+      const missing = words.filter((w) => {
+        const iv = w.interval || 0;
+        return iv > 0 && iv < 21 && !names.has(w.word);
+      });
+      if (missing.length) {
+        throw new Error(`dropped in-progress words: ${missing.map((w) => w.word).join(',')}`);
+      }
+    }),
+    { numRuns: 200 }
+  );
+});
+
+runProperty('Property 6: learning set is stable when no word has matured', () => {
+  fc.assert(
+    fc.property(uniqueWordsArb, fc.integer({ min: 1, max: 40 }), (words, cap) => {
+      const first = buildLearningSet(words, cap).map((w) => w.word).sort();
+      // Rebuilding without changing intervals must admit the same set — the cap
+      // does not rotate brand-new words across "sessions".
+      const second = buildLearningSet(words, cap).map((w) => w.word).sort();
+      if (JSON.stringify(first) !== JSON.stringify(second)) {
+        throw new Error(`learning set rotated without mastery: ${first} vs ${second}`);
+      }
+    }),
+    { numRuns: 200 }
+  );
+});
+
+runProperty('Property 6: mastering a word frees a slot for the next brand-new due word', () => {
   fc.assert(
     fc.property(
-      // Word lists are unique case-insensitively by invariant (enforced at every
-      // add/import/restore path), so the generator must respect that — a random
-      // array with duplicate word strings is an input the app can never produce.
-      fc.uniqueArray(wordArb, { minLength: 0, maxLength: 60, selector: (w) => w.word.toLowerCase() }),
-      fc.integer({ min: 1, max: 60 }),
-      (words, cap) => {
-        const batch = buildSessionPool(words, false, cap);
-        const names = batch.map((w) => w.word);
-        if (new Set(names).size !== names.length) {
-          throw new Error(`duplicate word in batch: ${names.join(',')}`);
+      fc.integer({ min: 1, max: 8 }),
+      fc.integer({ min: 1, max: 20 }),
+      (cap, extra) => {
+        const words = [];
+        for (let i = 0; i < cap; i++) {
+          words.push({
+            word: 'learn' + i,
+            def: '',
+            interval: 1,
+            easeFactor: 2.5,
+            nextReview: today() - i * 86400000
+          });
+        }
+        for (let i = 0; i < extra; i++) {
+          words.push({
+            word: 'new' + i,
+            def: '',
+            interval: 0,
+            easeFactor: 2.5,
+            // Lower index = more overdue, so new0 is admitted first after a slot frees.
+            nextReview: today() - (extra - i) * 86400000
+          });
+        }
+        const before = new Set(buildLearningSet(words, cap).map((w) => w.word));
+        if (before.has('new0')) {
+          throw new Error('brand-new word admitted while learning set was already full');
+        }
+        // Graduate the oldest in-progress word
+        words[0].interval = 21;
+        words[0].known = true;
+        const after = new Set(buildLearningSet(words, cap).map((w) => w.word));
+        if (after.has('learn0')) {
+          throw new Error('mature word stayed in the learning set');
+        }
+        if (!after.has('new0')) {
+          throw new Error('most-overdue brand-new word was not admitted after mastery');
+        }
+        if (after.size !== cap) {
+          throw new Error(`expected learning set size ${cap} after refill, got ${after.size}`);
         }
       }
     ),
@@ -145,53 +265,86 @@ runProperty('Property 6: session batch never duplicates a word', () => {
 
 runProperty('Property 6: due mode only selects cards with nextReview <= today', () => {
   fc.assert(
-    fc.property(
-      fc.array(wordArb, { minLength: 0, maxLength: 60 }),
-      fc.integer({ min: 1, max: 1000 }),
-      (words, cap) => {
-        const batch = buildSessionPool(words, false, cap);
-        const bad = batch.filter((w) => w.nextReview > today());
-        if (bad.length) {
-          throw new Error(`${bad.length} future card(s) selected in due mode`);
-        }
-      }
-    ),
-    { numRuns: 200 }
-  );
-});
-
-runProperty('Property 6: batch takes the most overdue cards, not a random sample', () => {
-  fc.assert(
-    fc.property(
-      fc.array(wordArb, { minLength: 1, maxLength: 60 }),
-      fc.integer({ min: 1, max: 60 }),
-      (words, cap) => {
-        const due = words.filter((w) => w.nextReview <= today());
-        const batch = buildSessionPool(words, false, cap);
-        if (batch.length === due.length || batch.length === 0) return; // nothing was cut
-        const expected = [...due].sort((a, b) => a.nextReview - b.nextReview).slice(0, cap);
-        const latestInBatch = Math.max(...batch.map((w) => w.nextReview));
-        const latestExpected = Math.max(...expected.map((w) => w.nextReview));
-        if (latestInBatch !== latestExpected) {
-          throw new Error(
-            `batch cutoff ${latestInBatch} !== most-overdue cutoff ${latestExpected}`
-          );
-        }
-      }
-    ),
-    { numRuns: 200 }
-  );
-});
-
-runProperty('Property 6: cap 0 (no cap) selects the whole pool', () => {
-  fc.assert(
-    fc.property(fc.array(wordArb, { minLength: 0, maxLength: 40 }), (words) => {
-      const batch = buildSessionPool(words, true, 0);
-      if (batch.length !== words.length) {
-        throw new Error(`expected all ${words.length} cards, got ${batch.length}`);
+    fc.property(uniqueWordsArb, fc.integer({ min: 1, max: 1000 }), (words, cap) => {
+      const batch = buildSessionPool(words, false, cap);
+      const bad = batch.filter((w) => w.nextReview > today());
+      if (bad.length) {
+        throw new Error(`${bad.length} future card(s) selected in due mode`);
       }
     }),
     { numRuns: 200 }
+  );
+});
+
+runProperty('Property 6: session never duplicates a word', () => {
+  fc.assert(
+    fc.property(uniqueWordsArb, fc.integer({ min: 1, max: 60 }), (words, cap) => {
+      const batch = buildSessionPool(words, false, cap);
+      const names = batch.map((w) => w.word);
+      if (new Set(names).size !== names.length) {
+        throw new Error(`duplicate word in batch: ${names.join(',')}`);
+      }
+    }),
+    { numRuns: 200 }
+  );
+});
+
+runProperty('Property 6: cap 0 (no cap) admits every due immature word', () => {
+  fc.assert(
+    fc.property(uniqueWordsArb, (words) => {
+      const learning = buildLearningSet(words, 0);
+      const expected = words.filter((w) => {
+        const iv = w.interval || 0;
+        if (iv >= 21) return false;
+        if (iv === 0) return w.nextReview <= today();
+        return true;
+      }).length;
+      if (learning.length !== expected) {
+        throw new Error(`expected ${expected} admitted immature words, got ${learning.length}`);
+      }
+    }),
+    { numRuns: 200 }
+  );
+});
+
+runProperty('Property 6: mature due words appear even when the learning set is full', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 1, max: 10 }), (cap) => {
+      const words = [];
+      for (let i = 0; i < cap; i++) {
+        words.push({
+          word: 'ip' + i,
+          def: '',
+          interval: 5,
+          easeFactor: 2.5,
+          nextReview: today()
+        });
+      }
+      words.push({
+        word: 'mature1',
+        def: '',
+        interval: 30,
+        easeFactor: 2.5,
+        nextReview: today(),
+        known: true
+      });
+      words.push({
+        word: 'blocked',
+        def: '',
+        interval: 0,
+        easeFactor: 2.5,
+        nextReview: today()
+      });
+      const batch = buildSessionPool(words, false, cap);
+      const names = batch.map((w) => w.word);
+      if (!names.includes('mature1')) {
+        throw new Error('mature due word was excluded while learning set was full');
+      }
+      if (names.includes('blocked')) {
+        throw new Error('waiting brand-new word leaked into the session');
+      }
+    }),
+    { numRuns: 50 }
   );
 });
 
@@ -222,7 +375,6 @@ runProperty('Property 7: reviewsToMature always terminates and reaches maturity'
         if (!(passes >= 1 && passes < 100)) {
           throw new Error(`unbounded/invalid pass count ${passes} for interval=${interval}`);
         }
-        // Replaying the passes must actually reach the threshold
         let iv = interval;
         let ef = easeFactor;
         for (let i = 0; i < passes; i++) {
@@ -235,14 +387,6 @@ runProperty('Property 7: reviewsToMature always terminates and reaches maturity'
     ),
     { numRuns: 200 }
   );
-});
-
-runProperty('Property 7: a fresh card at default ease matures on day 22', () => {
-  // 1 + 2 + 5 + 14 — the 14-day pass pushes the interval to 41 (mature).
-  const days = daysToMature(0, 2.5);
-  if (days !== 22) {
-    throw new Error(`fresh card at ease 2.5 should mature on day 22, got ${days}`);
-  }
 });
 
 runProperty('Property 7: a fresh card at the default ease matures on day 22', () => {
@@ -262,7 +406,6 @@ runProperty('Property 7: daysToMature equals the sum of pre-pass intervals', () 
       fc.integer({ min: 0, max: 500 }),
       fc.double({ min: 1.3, max: 3.0, noNaN: true }),
       (interval, easeFactor) => {
-        // Independent reference walk: sum the interval that elapses before each pass.
         let iv = interval;
         let ef = easeFactor;
         let expected = 0;
@@ -316,9 +459,6 @@ runProperty('Property 7: daysToMature never exceeds the maturity pass count time
       (interval, easeFactor) => {
         const days = daysToMature(interval, easeFactor);
         const passes = reviewsToMature(interval, easeFactor);
-        // Each counted day-span is an interval below the threshold, so the total is
-        // strictly less than passes * 21 — a loose but meaningful upper bound that
-        // would have caught the original bug (63 days for a fresh card).
         if (days >= passes * 21) {
           throw new Error(`days=${days} is not below ${passes} passes × 21 days`);
         }
@@ -328,24 +468,19 @@ runProperty('Property 7: daysToMature never exceeds the maturity pass count time
   );
 });
 
-runProperty('Property 7: ETA is the max of throughput and critical path', () => {
+runProperty('Property 7: with no cap, ETA equals the critical path', () => {
   fc.assert(
-    fc.property(
-      fc.array(wordArb, { minLength: 0, maxLength: 40 }),
-      fc.integer({ min: 1, max: 200 }),
-      (words, cap) => {
-        const est = estimateMastery(words, cap);
-        const expected = Math.max(Math.ceil(est.totalReviews / cap), est.criticalPathDays);
-        if (est.etaDays !== expected) {
-          throw new Error(`eta=${est.etaDays} !== max(work,path)=${expected}`);
-        }
+    fc.property(uniqueWordsArb, (words) => {
+      const est = estimateMastery(words, 0);
+      if (est.etaDays !== est.criticalPathDays) {
+        throw new Error(`no-cap eta=${est.etaDays} !== criticalPath=${est.criticalPathDays}`);
       }
-    ),
+    }),
     { numRuns: 200 }
   );
 });
 
-runProperty('Property 7: no pending words means no finish date', () => {
+runProperty('Property 7: no pending words means no finish work', () => {
   fc.assert(
     fc.property(fc.constant([]), (words) => {
       const est = estimateMastery(words, 50);
@@ -360,7 +495,7 @@ runProperty('Property 7: no pending words means no finish date', () => {
 runProperty('Property 7: a bigger cap never pushes the ETA later', () => {
   fc.assert(
     fc.property(
-      fc.array(wordArb, { minLength: 1, maxLength: 40 }),
+      uniqueWordsArb,
       fc.integer({ min: 1, max: 100 }),
       fc.integer({ min: 1, max: 100 }),
       (words, capA, capB) => {
@@ -377,7 +512,31 @@ runProperty('Property 7: a bigger cap never pushes the ETA later', () => {
   );
 });
 
+runProperty('Property 7: N brand-new words at cap C finish in ceil(N/C) waves of 22 days', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 1, max: 30 }), fc.integer({ min: 1, max: 10 }), (n, cap) => {
+      const words = [];
+      for (let i = 0; i < n; i++) {
+        words.push({
+          word: 'w' + i,
+          def: '',
+          interval: 0,
+          easeFactor: 2.5,
+          nextReview: today()
+        });
+      }
+      const est = estimateMastery(words, cap);
+      const waves = Math.ceil(n / cap);
+      const expected = waves * 22;
+      if (est.etaDays !== expected) {
+        throw new Error(`n=${n} cap=${cap}: eta=${est.etaDays} !== ${expected}`);
+      }
+    }),
+    { numRuns: 200 }
+  );
+});
+
 // --- Summary ---
 console.log(`\n${'='.repeat(40)}`);
-console.log(`Session Cap Property Tests: ${passed} passed, ${failed} failed`);
+console.log(`Learning-Set Cap Property Tests: ${passed} passed, ${failed} failed`);
 process.exit(failed > 0 ? 1 : 0);

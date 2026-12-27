@@ -2,6 +2,19 @@
 
 ---
 
+## v1.9.0 — Learning-Set Cap
+
+### Summary
+The per-user cap now means how many unmastered words you learn at once — not how many cards one session shows. With a cap of 10 you focus on those 10 until one is mastered; only then does a new word take its place.
+
+### New Features
+- **Learning words at a time** — the Stats control (renamed from "Cards per session") limits your active learning set. In-progress words stay put; brand-new words fill free slots most-overdue first and do not rotate day to day.
+- **Unlock on mastery** — a brand-new word enters only after one of the current learning words reaches mature (`interval ≥ 21`). Waiting words are shown in the progress line (`3 / 10 · 40 waiting`) and on session end (`🔒 N words waiting — master one to unlock a new one`).
+- **Mature reviews stay uncapped** — words you have already mastered still appear when due, alongside the learning set.
+- **Projection matches the new pace** — Mastery Projection simulates parallel learning slots and reads `learning N at a time`.
+
+---
+
 ## v1.8.1 — Updates Reliably Reach Your Device
 
 ### Summary

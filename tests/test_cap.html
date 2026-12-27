@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Test: Session Cap, FIFO Batching, Mastery Projection</title>
+  <title>Test: Learning-Set Cap, Slot Unlock, Mastery Projection</title>
   <style>
     body { font-family: sans-serif; padding: 2rem; }
     .pass { color: green; } .fail { color: red; }
   </style>
 </head>
 <body>
-  <h2>Test: Session Cap, FIFO Batching, Mastery Projection</h2>
+  <h2>Test: Learning-Set Cap, Slot Unlock, Mastery Projection</h2>
   <ul id="results"></ul>
 
   <!-- Embed the app in a hidden iframe -->
@@ -36,7 +36,7 @@
       const doc = document.getElementById('app').contentDocument;
       const today = win.today();
 
-      // Setup: one user, 12 due words with staggered overdue dates + 3 future words
+      // Setup: 12 brand-new due words (staggered overdue) + 3 future brand-new words
       const words = [];
       for (let i = 0; i < 12; i++) words.push(makeWord('due' + i, 0, today - i * DAY));
       words.push(makeWord('future1', 0, today + 2 * DAY));
@@ -50,44 +50,81 @@
       // --- Defaults ---
       assert('Default cap is 50 when unset', win.getSessionCap() === 50);
 
-      // --- Cap is respected ---
+      // --- Cap admits only that many brand-new words ---
       doc.getElementById('cap-input').value = '5';
       win.saveSessionCap();
       assert('Saved cap reads back as 5', win.getSessionCap() === 5);
       assert('Cap is persisted under the per-user key', win.localStorage.getItem('wm_cap_Alice') === '5');
 
       win.startSession();
-      assert('Session length equals the cap (5)', win.session.length === 5);
-      assert('Progress text shows batch position and backlog', doc.getElementById('progress-text').textContent.trim() === '1 / 5 · 7 more due');
+      assert('Session length equals the learning-set cap (5)', win.session.length === 5);
+      assert('Progress text shows waiting new words', doc.getElementById('progress-text').textContent.trim() === '1 / 5 · 7 waiting');
 
-      // --- FIFO: most overdue first, before the shuffle ---
-      // due0 is today, due11 is 11 days overdue — ascending nextReview picks the oldest first.
+      // --- Most-overdue brand-new words fill the slots ---
       const picked = win.session.map(w => w.word).sort();
       const expected = ['due7', 'due8', 'due9', 'due10', 'due11'].sort();
-      assert('Capped batch contains the 5 most overdue cards', JSON.stringify(picked) === JSON.stringify(expected));
+      assert('Learning set contains the 5 most overdue brand-new cards', JSON.stringify(picked) === JSON.stringify(expected));
 
-      // --- No duplicates, due-only ---
-      assert('Capped batch has no duplicate words', new Set(win.session.map(w => w.word)).size === win.session.length);
-      assert('Capped due session excludes future cards', win.session.every(w => w.nextReview <= today));
+      assert('Learning set has no duplicate words', new Set(win.session.map(w => w.word)).size === win.session.length);
+      assert('Due session excludes future cards', win.session.every(w => w.nextReview <= today));
+      assert('Waiting new-word count is 7', win.waitingNewCount() === 7);
 
-      // --- Remaining due count surfaces the backlog ---
-      assert('Remaining due count is 7 after a 5-card batch', win.remainingDueCount() === 7);
-
-      // --- Completing the batch reports the backlog, not "all caught up" ---
+      // --- Completing the set schedules those words out; waiting words stay locked ---
       for (let i = 0; i < 5; i++) win.markCard(true);
       const doneText = doc.getElementById('card-content').textContent;
-      assert('Completion message reports remaining due cards', /Session done/.test(doneText) && /more due/.test(doneText));
+      assert('Completion message reports waiting words after a full learning set',
+        /Session done/.test(doneText) && /waiting/.test(doneText) && /master one/.test(doneText));
+      assert('Restart does not admit waiting words the same day', (function () {
+        win.startSession();
+        return win.session.length === 0 && win.waitingNewCount() === 7;
+      })());
 
-      // --- Review All is capped too, and still unique ---
+      // --- In-progress words stick across sessions; no rotation ---
+      // The five reviewed words now have interval=1 and nextReview=tomorrow.
+      // Rebuild a due session tomorrow-equivalent by pulling nextReview back to today
+      // without changing intervals — learning set must be exactly those five.
+      win.words.forEach(function (w) {
+        if ((w.interval || 0) > 0 && (w.interval || 0) < 21) w.nextReview = today;
+      });
+      win.save();
+      win.startSession();
+      const stuck = win.session.map(w => w.word).sort();
+      assert('In-progress learning set stays the same five words', JSON.stringify(stuck) === JSON.stringify(expected));
+      assert('Waiting words stay blocked while the set is full', win.waitingNewCount() === 7);
+
+      // --- Mastering one word unlocks the next most-overdue brand-new word ---
+      const graduate = win.words.find(w => w.word === 'due11');
+      graduate.interval = 21;
+      graduate.known = true;
+      graduate.nextReview = today + 30 * DAY;
+      win.save();
+      win.startSession();
+      const afterMaster = win.session.map(w => w.word).sort();
+      assert('Mastery drops the mature word from the learning set', afterMaster.indexOf('due11') === -1);
+      assert('Mastery admits the next most-overdue brand-new word', afterMaster.indexOf('due6') !== -1);
+      assert('Learning set size stays at the cap after unlock', win.session.length === 5);
+
+      // --- Review All respects the learning set (no waiting brand-new words) ---
+      // Learning set (5) + the matured due11 (even though its nextReview is in the future).
       win.startSession(true);
-      assert('Review All respects the cap', win.session.length === 5);
+      assert('Review All includes learning set plus mature words', win.session.length === 6);
+      assert('Review All includes the mature word regardless of due date',
+        win.session.some(w => w.word === 'due11'));
       assert('Review All has no duplicate words', new Set(win.session.map(w => w.word)).size === win.session.length);
+      assert('Review All does not pull waiting brand-new words', win.session.every(w => w.word !== 'due0'));
 
       // --- Cap change takes effect on the next session ---
       doc.getElementById('cap-input').value = '3';
       win.saveSessionCap();
+      // due6 was brand-new in the set; mark it in-progress too. Cap 3 must keep all
+      // five in-progress words (never drop them) and admit no additional brand-new.
+      win.words.forEach(function (w) {
+        if (w.word === 'due6') { w.interval = 1; w.nextReview = today; }
+      });
+      win.save();
       win.startSession();
-      assert('New cap applies on the next session start', win.session.length === 3);
+      assert('Lowered cap keeps every in-progress word', win.session.length === 5);
+      assert('Lowered cap admits no extra brand-new words', win.waitingNewCount() === 6);
 
       // --- Invalid cap is rejected and does not overwrite the stored value ---
       doc.getElementById('cap-input').value = '0';
@@ -106,6 +143,7 @@
       assert('Stats prefills the cap input', doc.getElementById('cap-input').value === '3');
       assert('Cap badge names the active user', doc.getElementById('cap-user-label').textContent.includes('Alice'));
       assert('Scope note says the cap is per-user', /Your cap alone/.test(doc.getElementById('cap-scope-note').textContent) && /Alice/.test(doc.getElementById('cap-scope-note').textContent));
+      assert('Scope note describes learning-set semantics', /learns at most 3 words at a time/.test(doc.getElementById('cap-scope-note').textContent));
 
       // --- Settings is now shared-settings only ---
       doc.querySelector('.icon-btn').click();
@@ -130,8 +168,6 @@
       win.selectUser('Alice');
 
       // --- Regression: switching users while already ON Stats must refresh the box ---
-      // (the bug this guards: the cap box kept the previous user's number because
-      // nothing re-rendered it on the user switch)
       win.localStorage.setItem('wm_cap_Alice', '11');
       win.selectUser('Alice');
       const aliceOnStats = doc.getElementById('cap-input').value;
@@ -150,26 +186,26 @@
       assert('A fresh card needs 5 passes to mature', win.reviewsToMature(0, 2.5) === 5);
       assert('A fresh card needs at least 22 days', win.daysToMature(0, 2.5) >= 22);
 
-      const est = win.estimateMastery(win.words, 3);
-      assert('Projection counts every immature word', est.pending === 15);
-      assert('Projection ETA is max(throughput, critical path)',
-        est.etaDays === Math.max(Math.ceil(est.totalReviews / 3), est.criticalPathDays));
+      const fresh = [];
+      for (let i = 0; i < 6; i++) fresh.push(makeWord('p' + i, 0, today));
+      const est = win.estimateMastery(fresh, 3);
+      assert('Projection counts every immature word', est.pending === 6);
+      assert('Projection ETA uses learning-set waves (2 × 22)', est.etaDays === 44);
 
       // --- The cap control sits on Stats, next to the projection it drives ---
       doc.querySelector('nav button[onclick="showView(\'stats\')"]').click();
       const etaText = doc.getElementById('stat-eta').textContent;
       assert('Stats renders the estimated finish date', /Est\. finish/.test(etaText));
-      assert('Stats projection mentions sessions at the cap', /of 3/.test(etaText) && /session/.test(etaText));
+      assert('Stats projection mentions learning at the cap', /learning 3 at a time/.test(etaText));
       assert('Cap control sits on the same page as the projection',
         doc.getElementById('view-stats').contains(doc.getElementById('cap-input')) &&
         doc.getElementById('view-stats').contains(doc.getElementById('stat-eta')));
-      assert('Scope note restates the current cap', /at most 3 cards/.test(doc.getElementById('cap-scope-note').textContent));
+      assert('Scope note restates the current cap', /learns at most 3 words at a time/.test(doc.getElementById('cap-scope-note').textContent));
 
-      // Saving re-renders the page, so the note and projection restate the new number
       doc.getElementById('cap-input').value = '4';
       win.saveSessionCap();
       assert('Saving a new cap updates the scope note immediately',
-        /at most 4 cards/.test(doc.getElementById('cap-scope-note').textContent));
+        /learns at most 4 words at a time/.test(doc.getElementById('cap-scope-note').textContent));
     });
   </script>
 </body>

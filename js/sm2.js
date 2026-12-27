@@ -88,29 +88,58 @@ window.daysToMature = function (interval, easeFactor) {
   return days;
 };
 
-// Estimates when every word can be mature.
-//   workDays = total remaining reviews / cap  (throughput bound)
-//   timeDays = the longest single card's schedule (critical-path bound)
-// The finish is gated by whichever is slower, so the estimate is their max.
-// cap <= 0 means "no cap" -> throughput is unbounded, only the critical path counts.
+// Estimates when every word can be mature under the learning-set cap.
+// At most `cap` immature words advance at once. Words already in progress keep
+// their slots even if the cap was lowered; brand-new words enter only when a
+// slot frees (after a word reaches mature). cap <= 0 means no limit — every
+// immature word starts immediately and the ETA is the critical path.
 window.estimateMastery = function (wordList, cap) {
   var list = wordList || [];
   var pending = list.filter(function (w) { return (w.interval || 0) < 21; });
   var totalReviews = 0;
   var criticalPath = 0;
+  var inProgress = [];
+  var brandNew = [];
   pending.forEach(function (w) {
     totalReviews += reviewsToMature(w.interval, w.easeFactor);
     var d = daysToMature(w.interval, w.easeFactor);
     if (d > criticalPath) criticalPath = d;
+    if ((w.interval || 0) > 0) inProgress.push(w);
+    else brandNew.push(w);
   });
-  var sessions = cap > 0 ? Math.ceil(totalReviews / cap) : 0;
-  var etaDays = cap > 0 ? Math.max(sessions, criticalPath) : criticalPath;
+  brandNew.sort(function (a, b) {
+    if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
+    return String(a.word || '').localeCompare(String(b.word || ''));
+  });
+
+  // Parallel slot simulation: active entries carry an absolute doneAt day.
+  var active = inProgress.map(function (w) {
+    return { doneAt: daysToMature(w.interval, w.easeFactor) };
+  });
+  var queue = brandNew.map(function (w) {
+    return daysToMature(w.interval, w.easeFactor);
+  });
+  var time = 0;
+  if (!(cap > 0)) {
+    queue.forEach(function (d) { active.push({ doneAt: d }); });
+    queue = [];
+  }
+  while (active.length || queue.length) {
+    while (queue.length && (cap <= 0 || active.length < cap)) {
+      active.push({ doneAt: time + queue.shift() });
+    }
+    if (!active.length) break;
+    active.sort(function (a, b) { return a.doneAt - b.doneAt; });
+    time = active.shift().doneAt;
+  }
+
+  var waves = cap > 0 ? Math.ceil(pending.length / cap) : 0;
   return {
     pending: pending.length,
     totalReviews: totalReviews,
-    sessions: sessions,
+    sessions: waves,
     criticalPathDays: criticalPath,
-    etaDays: etaDays,
-    finishDate: pending.length ? daysFromNow(etaDays) : null
+    etaDays: time,
+    finishDate: pending.length ? daysFromNow(time) : null
   };
 };

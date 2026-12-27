@@ -21,12 +21,12 @@
 - Tap the card again to flip back to the word side.
 - Use **Review All** to practice everything, not just due cards.
 
-### Setting How Many Cards Per Session
+### Setting How Many Words to Learn at a Time
 
-- On your **Stats** page, find the **Cards per session** box and set a number — for example `20`. It's on Stats because it's yours alone: the box shows a `👤 your-name` badge and the note tells you what your cap is and that other users keep their own.
-- A session now shows at most that many cards, always starting with the ones you've left waiting longest, so nothing gets skipped over. The counter reads `3 / 20 · 480 more due` so you can see the batch and the backlog at once.
-- If more cards are still due when the session ends, the card says `🕒 N more due — tap 🔄 Restart for the next batch`. Tap **🔄 Restart** to keep going, or stop for the day — the rest stay due until you get to them.
-- The cap applies to **Review All** too.
+- On your **Stats** page, find the **Learning words at a time** box and set a number — for example `10`. It's on Stats because it's yours alone: the box shows a `👤 your-name` badge and the note tells you what your cap is and that other users keep their own.
+- That number is how many unmastered words you focus on. Those words stay in your learning set until one is mastered (interval ≥ 21 days); only then does a new word take its place. The counter reads `3 / 10 · 40 waiting` when more new words are queued behind a full set.
+- When your learning set is caught up for today but new words are still waiting, the card says `🔒 N words waiting — master one to unlock a new one`.
+- Already-mastered words still appear when due, and **Review All** still respects the learning set (it will not pull in waiting new words).
 - The **Mastery Projection** box just above it shows your estimated finish date at that pace, plus how many words and reviews are left — so you can see the effect of the number as you change it.
 
 ### Editing Definitions During Review
@@ -53,4 +53,4 @@
 - Delete individual words from **My Words**.
 - **Reset All Progress** keeps your words but restarts all review schedules.
 - **Delete All Words** wipes everything for the current user.
-- **Settings** (⚙️ in the header) holds only settings shared by everyone on the device — currently the Merriam-Webster API key. Anything personal to you (like your cards-per-session cap) lives on your own page instead.
+- **Settings** (⚙️ in the header) holds only settings shared by everyone on the device — currently the Merriam-Webster API key. Anything personal to you (like your learning-words cap) lives on your own page instead.

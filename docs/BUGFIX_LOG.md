@@ -2,6 +2,12 @@
 
 ---
 
+## [2026-12-27] Cap rotated new words every session instead of holding a learning set
+
+**File(s) affected:** `js/review.js`, `js/sm2.js`, `js/stats.js`, `js/settings.js`, `index.html`, `tests/test_cap.html`, `tests/pbt/cap.test.mjs`
+**Description:** The per-user cap was implemented as a cards-per-session batch size (most-overdue slice, then next batch on Restart). That meant a cap of 10 pulled a different set of due words across sessions instead of letting the learner keep the same 10 until one was mastered.
+**Fix:** Reinterpreted the cap as a learning-set size: in-progress immature words keep their slots; brand-new due words fill remaining slots and stay until a word reaches mature (`interval >= 21`), which frees a slot. Mature reviews remain uncapped. Progress/completion copy and mastery projection now describe waiting slots and parallel learning instead of session batches.
+
 ## [2026-12-26] Stale cached JS mixed with new HTML — cap appeared to leak across profiles
 
 **File(s) affected:** `index.html`, `run_tests.mjs`, `tests/pbt/smoke.test.mjs`

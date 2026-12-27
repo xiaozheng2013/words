@@ -37,7 +37,8 @@ window.saveSessionSnapshot = (snap) => localStorage.setItem(sessionKey(), JSON.s
 window.loadSessionSnapshot = () => JSON.parse(localStorage.getItem(sessionKey()) || 'null');
 window.clearSessionSnapshot = () => localStorage.removeItem(sessionKey());
 
-// --- Per-user session cap key (value read/written by settings.js) ---
+// --- Per-user learning-set cap key (value read/written by settings.js) ---
+// Limits how many immature words may be actively learned at once.
 window.capKey = () => 'wm_cap_' + currentUser;
 window.defaultSessionCap = 50;
 
