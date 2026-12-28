@@ -45,6 +45,7 @@
 
       win.localStorage.setItem('wm_users', JSON.stringify(['Alice']));
       win.localStorage.setItem('wm_words_Alice', JSON.stringify(words));
+      win.localStorage.removeItem('wm_learning_Alice');
       win.selectUser('Alice');
 
       // --- Defaults ---
@@ -116,15 +117,14 @@
       // --- Cap change takes effect on the next session ---
       doc.getElementById('cap-input').value = '3';
       win.saveSessionCap();
-      // due6 was brand-new in the set; mark it in-progress too. Cap 3 must keep all
-      // five in-progress words (never drop them) and admit no additional brand-new.
+      // Sticky roster had 5 names; lowering to 3 trims it and parks the rest.
       win.words.forEach(function (w) {
         if (w.word === 'due6') { w.interval = 1; w.nextReview = today; }
       });
       win.save();
       win.startSession();
-      assert('Lowered cap keeps every in-progress word', win.session.length === 5);
-      assert('Lowered cap admits no extra brand-new words', win.waitingNewCount() === 6);
+      assert('Lowered cap hard-trims the sticky roster to 3', win.session.length === 3);
+      assert('Lowered cap parks the trimmed words as waiting', win.waitingNewCount() === 8);
 
       // --- Invalid cap is rejected and does not overwrite the stored value ---
       doc.getElementById('cap-input').value = '0';
@@ -206,6 +206,26 @@
       win.saveSessionCap();
       assert('Saving a new cap updates the scope note immediately',
         /learns at most 4 words at a time/.test(doc.getElementById('cap-scope-note').textContent));
+
+      // --- Regression: many already-in-progress words must not open a 1/89 session ---
+      win.clearLearningSet();
+      const flooded = [];
+      for (let i = 0; i < 89; i++) flooded.push(makeWord('flood' + i, 3, today - (i % 30) * DAY));
+      for (let i = 0; i < 46; i++) flooded.push(makeWord('wait' + i, 0, today));
+      win.words = flooded;
+      win.save();
+      doc.getElementById('cap-input').value = '10';
+      win.saveSessionCap();
+      win.startSession();
+      assert('Flooded in-progress list still opens a 10-card session', win.session.length === 10);
+      assert('Progress text is 1 / 10 with waiting',
+        doc.getElementById('progress-text').textContent.trim() === '1 / 10 · 125 waiting');
+      assert('Sticky roster is persisted for the user',
+        JSON.parse(win.localStorage.getItem('wm_learning_Alice') || '[]').length === 10);
+      for (let i = 0; i < 10; i++) win.markCard(true);
+      win.startSession();
+      assert('After reviewing, parked in-progress words stay parked the same day',
+        win.session.length === 0 && win.waitingNewCount() === 125);
     });
   </script>
 </body>

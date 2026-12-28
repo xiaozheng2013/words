@@ -54,13 +54,20 @@ function daysToMature(interval, easeFactor) {
   return days;
 }
 
+function sortOverdue(arr) {
+  return arr.slice().sort((a, b) => {
+    if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
+    return String(a.word || '').localeCompare(String(b.word || ''));
+  });
+}
+
 function estimateMastery(wordList, cap) {
   const list = wordList || [];
   const pending = list.filter((w) => (w.interval || 0) < 21);
   let totalReviews = 0;
   let criticalPath = 0;
-  const inProgress = [];
-  const brandNew = [];
+  let inProgress = [];
+  let brandNew = [];
   pending.forEach((w) => {
     totalReviews += reviewsToMature(w.interval, w.easeFactor);
     const d = daysToMature(w.interval, w.easeFactor);
@@ -68,13 +75,13 @@ function estimateMastery(wordList, cap) {
     if ((w.interval || 0) > 0) inProgress.push(w);
     else brandNew.push(w);
   });
-  brandNew.sort((a, b) => {
-    if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
-    return String(a.word || '').localeCompare(String(b.word || ''));
-  });
+  inProgress = sortOverdue(inProgress);
+  brandNew = sortOverdue(brandNew);
 
-  const active = inProgress.map((w) => ({ doneAt: daysToMature(w.interval, w.easeFactor) }));
-  const queue = brandNew.map((w) => daysToMature(w.interval, w.easeFactor));
+  const starters = cap > 0 ? inProgress.slice(0, cap) : inProgress.slice();
+  const paused = cap > 0 ? inProgress.slice(cap) : [];
+  const active = starters.map((w) => ({ doneAt: daysToMature(w.interval, w.easeFactor) }));
+  const queue = paused.concat(brandNew).map((w) => daysToMature(w.interval, w.easeFactor));
   let time = 0;
   if (!(cap > 0)) {
     queue.forEach((d) => active.push({ doneAt: d }));
@@ -101,24 +108,57 @@ function estimateMastery(wordList, cap) {
 
 // --- Mirrors of js/review.js learning-set helpers ---
 
-function buildLearningSet(words, cap) {
-  const inProgress = words.filter((w) => {
-    const iv = w.interval || 0;
-    return iv > 0 && iv < 21;
+function resolveLearningSet(words, cap, savedNames) {
+  const byName = {};
+  words.forEach((w) => {
+    byName[w.word] = w;
   });
-  const brandNewDue = words
-    .filter((w) => (w.interval || 0) === 0 && w.nextReview <= today())
-    .sort((a, b) => {
-      if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
-      return String(a.word || '').localeCompare(String(b.word || ''));
+  if (!(cap > 0)) {
+    const all = words.filter((w) => {
+      const iv = w.interval || 0;
+      if (iv >= 21) return false;
+      if (iv === 0) return w.nextReview <= today();
+      return true;
     });
-  if (!(cap > 0)) return inProgress.concat(brandNewDue);
-  const slots = Math.max(0, cap - inProgress.length);
-  return inProgress.concat(brandNewDue.slice(0, slots));
+    return { active: all, names: all.map((w) => w.word) };
+  }
+  const active = [];
+  const seen = {};
+  (savedNames || []).forEach((name) => {
+    const w = byName[name];
+    if (w && (w.interval || 0) < 21 && !seen[name]) {
+      active.push(w);
+      seen[name] = true;
+    }
+  });
+  const trimmed = active.length > cap ? active.slice(0, cap) : active;
+  const slots = cap - trimmed.length;
+  if (slots > 0) {
+    const otherInProgress = sortOverdue(
+      words.filter((w) => {
+        const iv = w.interval || 0;
+        return iv > 0 && iv < 21 && !seen[w.word];
+      })
+    );
+    const brandNewDue = sortOverdue(
+      words.filter(
+        (w) => (w.interval || 0) === 0 && w.nextReview <= today() && !seen[w.word]
+      )
+    );
+    otherInProgress.concat(brandNewDue).slice(0, slots).forEach((w) => {
+      trimmed.push(w);
+      seen[w.word] = true;
+    });
+  }
+  return { active: trimmed, names: trimmed.map((w) => w.word) };
 }
 
-function buildSessionPool(words, all, cap) {
-  const learning = buildLearningSet(words, cap);
+function buildLearningSet(words, cap, savedNames) {
+  return resolveLearningSet(words, cap, savedNames || []).active;
+}
+
+function buildSessionPool(words, all, cap, savedNames) {
+  const learning = buildLearningSet(words, cap, savedNames);
   const mature = words.filter((w) => (w.interval || 0) >= 21);
   const eligible = learning.concat(mature);
   const pool = all ? eligible : eligible.filter((w) => w.nextReview <= today());
@@ -158,63 +198,70 @@ const uniqueWordsArb = fc.uniqueArray(wordArb, {
 
 // --- Property 6: learning-set selection ---
 
-runProperty('Property 6: brand-new admissions never push the learning set past the cap', () => {
+runProperty('Property 6: active learning set never exceeds the cap', () => {
   fc.assert(
     fc.property(uniqueWordsArb, fc.integer({ min: 1, max: 60 }), (words, cap) => {
-      const learning = buildLearningSet(words, cap);
-      const inProgress = words.filter((w) => {
-        const iv = w.interval || 0;
-        return iv > 0 && iv < 21;
-      }).length;
-      // In-progress words may already exceed the cap (user lowered it); brand-new
-      // admissions must not grow the set beyond max(cap, inProgress).
-      const limit = Math.max(cap, inProgress);
-      if (learning.length > limit) {
-        throw new Error(`learning set ${learning.length} exceeded limit ${limit} (cap=${cap}, inProgress=${inProgress})`);
-      }
-      const brandNewInSet = learning.filter((w) => (w.interval || 0) === 0).length;
-      const slots = Math.max(0, cap - inProgress);
-      if (brandNewInSet > slots) {
-        throw new Error(`admitted ${brandNewInSet} brand-new words into only ${slots} free slots`);
+      const learning = buildLearningSet(words, cap, []);
+      if (learning.length > cap) {
+        throw new Error(`learning set ${learning.length} exceeded cap=${cap}`);
       }
     }),
     { numRuns: 200 }
   );
 });
 
-runProperty('Property 6: in-progress words always stay in the learning set', () => {
+runProperty('Property 6: excess in-progress words are parked, not all admitted', () => {
   fc.assert(
-    fc.property(uniqueWordsArb, fc.integer({ min: 1, max: 60 }), (words, cap) => {
-      const learning = buildLearningSet(words, cap);
-      const names = new Set(learning.map((w) => w.word));
-      const missing = words.filter((w) => {
-        const iv = w.interval || 0;
-        return iv > 0 && iv < 21 && !names.has(w.word);
+    fc.property(fc.integer({ min: 1, max: 10 }), fc.integer({ min: 1, max: 40 }), (cap, extra) => {
+      const words = [];
+      for (let i = 0; i < cap + extra; i++) {
+        words.push({
+          word: 'ip' + i,
+          def: '',
+          interval: 3,
+          easeFactor: 2.5,
+          nextReview: today() - i * 86400000
+        });
+      }
+      const learning = buildLearningSet(words, cap, []);
+      if (learning.length !== cap) {
+        throw new Error(`expected ${cap} active words among ${cap + extra} in-progress, got ${learning.length}`);
+      }
+    }),
+    { numRuns: 200 }
+  );
+});
+
+runProperty('Property 6: sticky roster does not rotate when active words are reviewed', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 1, max: 8 }), fc.integer({ min: 1, max: 20 }), (cap, extra) => {
+      const words = [];
+      for (let i = 0; i < cap + extra; i++) {
+        words.push({
+          word: 'ip' + i,
+          def: '',
+          interval: 2,
+          easeFactor: 2.5,
+          nextReview: today() - (cap + extra - i) * 86400000
+        });
+      }
+      const first = resolveLearningSet(words, cap, []);
+      // Simulate reviewing the active set: push their nextReview into the future.
+      first.active.forEach((w) => {
+        w.nextReview = today() + 86400000;
       });
-      if (missing.length) {
-        throw new Error(`dropped in-progress words: ${missing.map((w) => w.word).join(',')}`);
+      const second = resolveLearningSet(words, cap, first.names);
+      const a = first.names.slice().sort();
+      const b = second.names.slice().sort();
+      if (JSON.stringify(a) !== JSON.stringify(b)) {
+        throw new Error(`roster rotated after review: ${a} vs ${b}`);
       }
     }),
     { numRuns: 200 }
   );
 });
 
-runProperty('Property 6: learning set is stable when no word has matured', () => {
-  fc.assert(
-    fc.property(uniqueWordsArb, fc.integer({ min: 1, max: 40 }), (words, cap) => {
-      const first = buildLearningSet(words, cap).map((w) => w.word).sort();
-      // Rebuilding without changing intervals must admit the same set — the cap
-      // does not rotate brand-new words across "sessions".
-      const second = buildLearningSet(words, cap).map((w) => w.word).sort();
-      if (JSON.stringify(first) !== JSON.stringify(second)) {
-        throw new Error(`learning set rotated without mastery: ${first} vs ${second}`);
-      }
-    }),
-    { numRuns: 200 }
-  );
-});
-
-runProperty('Property 6: mastering a word frees a slot for the next brand-new due word', () => {
+runProperty('Property 6: mastering a word frees a slot for the next parked/brand-new word', () => {
   fc.assert(
     fc.property(
       fc.integer({ min: 1, max: 8 }),
@@ -236,26 +283,24 @@ runProperty('Property 6: mastering a word frees a slot for the next brand-new du
             def: '',
             interval: 0,
             easeFactor: 2.5,
-            // Lower index = more overdue, so new0 is admitted first after a slot frees.
             nextReview: today() - (extra - i) * 86400000
           });
         }
-        const before = new Set(buildLearningSet(words, cap).map((w) => w.word));
-        if (before.has('new0')) {
+        const before = resolveLearningSet(words, cap, []);
+        if (before.names.includes('new0')) {
           throw new Error('brand-new word admitted while learning set was already full');
         }
-        // Graduate the oldest in-progress word
         words[0].interval = 21;
         words[0].known = true;
-        const after = new Set(buildLearningSet(words, cap).map((w) => w.word));
-        if (after.has('learn0')) {
+        const after = resolveLearningSet(words, cap, before.names);
+        if (after.names.includes('learn0')) {
           throw new Error('mature word stayed in the learning set');
         }
-        if (!after.has('new0')) {
+        if (!after.names.includes('new0')) {
           throw new Error('most-overdue brand-new word was not admitted after mastery');
         }
-        if (after.size !== cap) {
-          throw new Error(`expected learning set size ${cap} after refill, got ${after.size}`);
+        if (after.names.length !== cap) {
+          throw new Error(`expected learning set size ${cap} after refill, got ${after.names.length}`);
         }
       }
     ),

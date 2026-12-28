@@ -2,6 +2,17 @@
 
 ---
 
+## v1.9.1 — Sticky Cap Really Caps at N
+
+### Summary
+Fixes a case where a learning cap of 10 could still open a session like `1 / 89` if many words were already in progress. The active set is now sticky and hard-capped: you see at most those N words (plus any mature reviews that are due), and extras stay parked until a slot frees.
+
+### New Features
+- **Sticky learning roster** — the app remembers which words occupy your cap slots (`wm_learning_<user>`), so reviewing today's batch does not rotate in the next 79 in-progress words.
+- **Hard cap for in-progress words** — excess in-progress words are parked and counted as waiting, same as brand-new words behind a full set.
+
+---
+
 ## v1.9.0 — Learning-Set Cap
 
 ### Summary

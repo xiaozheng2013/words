@@ -1,6 +1,7 @@
 // Stats_Renderer — computes and renders statistics, reset/delete actions,
 // and the per-user learning-set cap control (this is each user's own page)
-// Depends on: storage.js (words, today, daysFromNow, save, currentUser, defaultSessionCap)
+// Depends on: storage.js (words, today, daysFromNow, save, currentUser, defaultSessionCap,
+//             clearLearningSet)
 //             sm2.js (estimateMastery)
 //             settings.js (getSessionCap)
 
@@ -34,8 +35,9 @@ window.renderCapControl = function () {
   badge.textContent = '👤 ' + name;
   note.textContent = cap > 0
     ? 'Your cap alone — ' + name + ' learns at most ' + cap + ' words at a time. ' +
-      'Those words stay until one is mastered (interval ≥ 21); only then does a new ' +
-      'word take its place. Other users keep their own (default ' + defaultSessionCap + ').'
+      'That set is sticky: the same words stay until one is mastered (interval ≥ 21); ' +
+      'only then does another word take its place. Extra in-progress words stay parked. ' +
+      'Other users keep their own (default ' + defaultSessionCap + ').'
     : 'Your cap alone — set to 0, so every new word can enter at once. ' +
       'Enter a number to focus on a smaller set; other users keep their own (default ' +
       defaultSessionCap + ').';
@@ -67,6 +69,7 @@ window.renderProjection = function () {
 window.deleteAllWords = function () {
   if (!confirm('Delete all words? This cannot be undone.')) return;
   words = [];
+  clearLearningSet();
   save();
   renderStats();
 };
@@ -74,6 +77,7 @@ window.deleteAllWords = function () {
 window.resetProgress = function () {
   if (!confirm('Reset all progress? Words will be kept but SM-2 data will be cleared.')) return;
   words.forEach(w => { w.known = false; w.interval = 0; w.easeFactor = 2.5; w.nextReview = daysFromNow(0); });
+  clearLearningSet();
   save();
   renderStats();
 };

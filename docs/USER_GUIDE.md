@@ -24,7 +24,7 @@
 ### Setting How Many Words to Learn at a Time
 
 - On your **Stats** page, find the **Learning words at a time** box and set a number — for example `10`. It's on Stats because it's yours alone: the box shows a `👤 your-name` badge and the note tells you what your cap is and that other users keep their own.
-- That number is how many unmastered words you focus on. Those words stay in your learning set until one is mastered (interval ≥ 21 days); only then does a new word take its place. The counter reads `3 / 10 · 40 waiting` when more new words are queued behind a full set.
+- That number is how many unmastered words you focus on. The app remembers that set, so you keep the same words until one is mastered (interval ≥ 21 days); only then does another word take its place. Extra words you already started stay parked. The counter reads `3 / 10 · 40 waiting` when more words are queued behind a full set.
 - When your learning set is caught up for today but new words are still waiting, the card says `🔒 N words waiting — master one to unlock a new one`.
 - Already-mastered words still appear when due, and **Review All** still respects the learning set (it will not pull in waiting new words).
 - The **Mastery Projection** box just above it shows your estimated finish date at that pace, plus how many words and reviews are left — so you can see the effect of the number as you change it.

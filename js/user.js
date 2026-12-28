@@ -37,6 +37,8 @@ window.deleteUser = function (name) {
   saveUsers(users);
   localStorage.removeItem('wm_words_' + name);
   localStorage.removeItem('wm_session_' + name);
+  localStorage.removeItem('wm_cap_' + name);
+  localStorage.removeItem('wm_learning_' + name);
   if (getLastUser() === name) saveLastUser(null);
   renderUserList();
 };

@@ -2,6 +2,12 @@
 
 ---
 
+## [2026-12-28] Cap of 10 still opened sessions like 1/89 when many words were in progress
+
+**File(s) affected:** `js/review.js`, `js/storage.js`, `js/sm2.js`, `js/stats.js`, `js/user.js`, `tests/test_cap.html`, `tests/pbt/cap.test.mjs`
+**Description:** After the learning-set reinterpretation, in-progress words (`0 < interval < 21`) all stayed in the active set even when that exceeded the cap. A user with dozens of already-started words and a cap of 10 still saw `1 / 89 · 46 waiting` — the cap only blocked brand-new admissions, so the session was not actually size-capped.
+**Fix:** Persist a sticky active roster under `wm_learning_<username>`. The set is hard-capped at N: saved immature names are kept (trimmed if the cap was lowered), free slots fill from other in-progress then brand-new due (most-overdue first), and excess in-progress words stay parked/waiting until a slot frees on mastery. Reset/delete-all/delete-user clear the roster.
+
 ## [2026-12-27] Cap rotated new words every session instead of holding a learning set
 
 **File(s) affected:** `js/review.js`, `js/sm2.js`, `js/stats.js`, `js/settings.js`, `index.html`, `tests/test_cap.html`, `tests/pbt/cap.test.mjs`

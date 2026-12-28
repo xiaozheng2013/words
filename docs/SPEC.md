@@ -122,7 +122,7 @@ The app has five screens. Only one is visible at a time. The default screen afte
 - "Review All" mode: include all cards regardless of due date.
 - **Learning-set selection**: the session is built from the user's **active learning set** plus any mature words (see *Learning-Set Cap* below). Due mode keeps only cards with `nextReview <= today`; Review All includes the whole eligible set. The pool is sorted by `nextReview` ascending (most overdue first) and then shuffled so order within a session still varies.
 - With no cap set (`0`), every immature word is admitted to the learning set.
-- The progress line shows the session position and any blocked new words: `3 / 10 · 40 waiting` means the 3rd card of a 10-card learning set with 40 brand-new due words still waiting for a free slot.
+- The progress line shows the session position and any parked/waiting immature words: `3 / 10 · 40 waiting` means the 3rd card of a 10-card learning set with 40 other immature words (paused in-progress or brand-new) still waiting for a free slot.
 - A **mode toggle** (Flashcard / Writing) is shown on the Review screen. The selected mode applies to the current session.
 
 #### Learning-Set Cap
@@ -130,12 +130,14 @@ The app has five screens. Only one is visible at a time. The default screen afte
 - The cap is set on the user's **own Stats page**, in the **Learning words at a time** box — it is a per-user setting, so it lives on the per-user screen rather than in the shared Settings page (valid range `1`–`1000`; values outside it are rejected with an inline error and the stored value is left untouched).
 - The control is labelled with the active user: a `👤 <name>` badge sits next to the title, and the helper note names the current value and the user it applies to (e.g. `Your cap alone — Alice learns at most 10 words at a time…`). Both are refreshed on every Stats render, so switching users never shows a stale cap or badge.
 - Saving re-renders Stats immediately, so the helper note and the Mastery Projection both restate the new number.
-- **Semantics**: the cap limits how many *immature* words (`interval < 21`) may be in the active learning set at once — not how many cards one session shows.
-  - Words already in progress (`0 < interval < 21`) always stay in the set, even if the user later lowers the cap.
-  - Brand-new words (`interval === 0`) that are due fill remaining slots, most-overdue first. They do **not** rotate out day to day: the same set is kept until a word becomes mature (`interval >= 21`), which frees a slot for the next brand-new due word.
-  - Mature words are not gated by the cap; when due, they join the session alongside the learning set.
-- Brand-new due words beyond the cap are **waiting**, not dropped. The completion message says `🔒 N words waiting — master one to unlock a new one` when the learning set is caught up for today but slots are still full. If actionable due cards remain, it says `🕒 N more due — tap 🔄 Restart to continue`. Otherwise it shows the next review date as before.
-- The cap applies to both due-only sessions and **Review All** (Review All still cannot pull in waiting brand-new words).
+- **Semantics**: the cap hard-limits how many *immature* words (`interval < 21`) may be in the **active learning set** at once. The active roster is persisted per user under `wm_learning_<username>` as a JSON array of word strings, so the same N words stay put across sessions and days.
+  - On each resolve: drop names that no longer exist or have matured; if the roster is over the cap (user lowered it), keep the first `cap` saved names; fill free slots from other in-progress words first, then brand-new due words, most-overdue first.
+  - Excess in-progress words are **parked** — they keep their SM-2 schedule but do not enter the session until a slot frees. They do not rotate in when the active set is reviewed for the day.
+  - A slot frees only when an active word becomes mature (`interval >= 21`) or is deleted; the next parked/brand-new candidate then enters and is persisted.
+  - Mature words are not gated by the cap; when due, they join the session alongside the learning set (so a session can be slightly larger than the cap when mature reviews are due).
+- Parked and brand-new words beyond the cap are reported as **waiting**. The completion message says `🔒 N words waiting — master one to unlock a new one` when the learning set is caught up for today but slots are still full. If actionable due cards remain, it says `🕒 N more due — tap 🔄 Restart to continue`. Otherwise it shows the next review date as before.
+- The cap applies to both due-only sessions and **Review All** (Review All still cannot pull in waiting/parked immature words).
+- `resetProgress()` and `deleteAllWords()` clear `wm_learning_<username>` so a fresh roster is chosen on the next session. Deleting a user removes `wm_learning_<name>` and `wm_cap_<name>` along with their words and session snapshot.
 - SM-2 already prevents a word from reappearing within the same day for normal due sessions (`nextReview` moves at least one day out). Review All can re-show cards reviewed earlier the same day; it is still limited to the learning set plus mature words and still de-duplicated within the batch.
 
 #### Session resume
@@ -211,7 +213,7 @@ finishDate   = today + etaDays
 
 - `reviewsToMature` replays `computeSM2(..., known=true, fullCredit=true)` until `interval >= 21` and returns the number of passes. It returns `0` for already-mature cards and always terminates (interval grows monotonically from `2` onward).
 - `daysToMature` is the same walk but sums the interval that elapses **before** each pass — a card's current interval is the wait it has already been scheduled for. A fresh card gives `0 + 1 + 2 + 5 + 14 = 22` days at the default `easeFactor` 2.5. This is not a universal floor: a lower ease factor crosses 21 sooner in wall-clock terms (`1.88` → `1,2,4,9,21` → 16 days), even though it takes the same number of passes.
-- In-progress immature words occupy slots from day 0 (even if that exceeds the cap after a later lowering). Brand-new words enter a free slot in most-overdue order; each newly admitted word then needs its full `daysToMature` from the admission day. With `cap = 0` every immature word starts immediately and `etaDays` equals the critical path among them.
+- At most `cap` immature words start at once (most-overdue in-progress first; excess in-progress and brand-new wait in that order). Each newly admitted word needs its full `daysToMature` from the admission day. With `cap = 0` every immature word starts immediately and `etaDays` equals the critical path among them.
 - Rendered as `Est. finish <date>` plus `N words to master · M reviews left · learning C at a time`. When every word is mature it reads `🎉 Every word is mature.`; an empty list renders nothing.
 
 ### 8. Settings — shared (all-user) settings

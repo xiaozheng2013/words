@@ -61,44 +61,90 @@ window.restoreSessionSnapshot = function (snap) {
   return true;
 };
 
-// Active learning set under the per-user cap.
-// - In-progress words (0 < interval < 21) always stay — they already occupy a slot,
-//   even if the user later lowers the cap.
-// - Brand-new words (interval === 0) that are already due fill remaining slots,
-//   most-overdue first. A new word only enters after a slot frees (a word matures).
-// - Mature words (interval >= 21) are not part of the learning set; they review
-//   separately whenever due.
-// cap <= 0 means no limit: every immature word is admitted.
-window.buildLearningSet = function (wordList, cap) {
-  var list = wordList || words;
-  var inProgress = list.filter(function (w) {
-    var iv = w.interval || 0;
-    return iv > 0 && iv < 21;
+// Pure learning-set resolution. `savedNames` is the sticky roster from a previous
+// session (may be empty). Returns { active, names }. Does not touch localStorage.
+// - Keep saved immature words in their saved order (trim if over cap).
+// - Fill free slots from other in-progress, then brand-new due — most-overdue first.
+// - A word leaves only when it matures (or is deleted); excess in-progress stay parked.
+window.resolveLearningSet = function (wordList, cap, savedNames) {
+  var list = wordList || [];
+  var byName = {};
+  list.forEach(function (w) { byName[w.word] = w; });
+
+  function sortOverdue(arr) {
+    return arr.slice().sort(function (a, b) {
+      if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
+      return String(a.word || '').localeCompare(String(b.word || ''));
+    });
+  }
+
+  function isImmature(w) {
+    return !!(w && (w.interval || 0) < 21);
+  }
+
+  if (!(cap > 0)) {
+    var all = list.filter(function (w) {
+      var iv = w.interval || 0;
+      if (iv >= 21) return false;
+      if (iv === 0) return w.nextReview <= today();
+      return true;
+    });
+    return { active: all, names: all.map(function (w) { return w.word; }) };
+  }
+
+  var active = [];
+  var seen = {};
+  (savedNames || []).forEach(function (name) {
+    var w = byName[name];
+    if (isImmature(w) && !seen[name]) {
+      active.push(w);
+      seen[name] = true;
+    }
   });
-  var brandNewDue = list.filter(function (w) {
-    return (w.interval || 0) === 0 && w.nextReview <= today();
-  }).sort(function (a, b) {
-    if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
-    return String(a.word || '').localeCompare(String(b.word || ''));
-  });
-  if (!(cap > 0)) return inProgress.concat(brandNewDue);
-  var slots = Math.max(0, cap - inProgress.length);
-  return inProgress.concat(brandNewDue.slice(0, slots));
+  if (active.length > cap) active = active.slice(0, cap);
+
+  var slots = cap - active.length;
+  if (slots > 0) {
+    var otherInProgress = sortOverdue(list.filter(function (w) {
+      var iv = w.interval || 0;
+      return iv > 0 && iv < 21 && !seen[w.word];
+    }));
+    var brandNewDue = sortOverdue(list.filter(function (w) {
+      return (w.interval || 0) === 0 && w.nextReview <= today() && !seen[w.word];
+    }));
+    otherInProgress.concat(brandNewDue).slice(0, slots).forEach(function (w) {
+      active.push(w);
+      seen[w.word] = true;
+    });
+  }
+
+  return { active: active, names: active.map(function (w) { return w.word; }) };
 };
 
-// Brand-new due words that are blocked because every learning slot is full.
+// Active learning set under the per-user cap. Persists the sticky roster when
+// resolving the live `words` array so the same N words stay until one matures.
+window.buildLearningSet = function (wordList, cap) {
+  var list = wordList == null ? words : wordList;
+  var persist = (list === words && !!currentUser);
+  var saved = persist ? loadLearningNames() : [];
+  var resolved = resolveLearningSet(list, cap, saved);
+  if (persist) saveLearningNames(resolved.names);
+  return resolved.active;
+};
+
+// Immature words not in the active learning set (paused in-progress + due brand-new).
 window.waitingNewCount = function () {
   var cap = getSessionCap();
   if (!(cap > 0)) return 0;
-  var inProgress = words.filter(function (w) {
-    var iv = w.interval || 0;
-    return iv > 0 && iv < 21;
+  var active = buildLearningSet(words, cap);
+  var activeNames = {};
+  active.forEach(function (w) { activeNames[w.word] = true; });
+  return words.filter(function (w) {
+    if ((w.interval || 0) >= 21) return false;
+    if (activeNames[w.word]) return false;
+    if ((w.interval || 0) === 0) return w.nextReview <= today();
+    return true;
   }).length;
-  var brandNewDue = words.filter(function (w) {
-    return (w.interval || 0) === 0 && w.nextReview <= today();
-  }).length;
-  var admitted = Math.min(brandNewDue, Math.max(0, cap - inProgress));
-  return brandNewDue - admitted;
 };
 
 // Cards eligible for a session: the learning set plus any mature words.

@@ -42,6 +42,27 @@ window.clearSessionSnapshot = () => localStorage.removeItem(sessionKey());
 window.capKey = () => 'wm_cap_' + currentUser;
 window.defaultSessionCap = 50;
 
+// --- Sticky active learning set (word names currently occupying cap slots) ---
+// Persisted so a cap of 10 stays 10 even when many other words are already in progress.
+window.learningKey = () => 'wm_learning_' + currentUser;
+window.loadLearningNames = function () {
+  if (!currentUser) return [];
+  try {
+    var raw = JSON.parse(localStorage.getItem(learningKey()) || '[]');
+    return Array.isArray(raw) ? raw.filter(function (x) { return typeof x === 'string'; }) : [];
+  } catch (e) {
+    return [];
+  }
+};
+window.saveLearningNames = function (names) {
+  if (!currentUser) return;
+  localStorage.setItem(learningKey(), JSON.stringify(names || []));
+};
+window.clearLearningSet = function () {
+  if (!currentUser) return;
+  localStorage.removeItem(learningKey());
+};
+
 // --- Legacy migration ---
 window.migrateLegacy = function () {
   const legacy = localStorage.getItem('wm_words');

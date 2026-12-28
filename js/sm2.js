@@ -107,16 +107,23 @@ window.estimateMastery = function (wordList, cap) {
     if ((w.interval || 0) > 0) inProgress.push(w);
     else brandNew.push(w);
   });
-  brandNew.sort(function (a, b) {
-    if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
-    return String(a.word || '').localeCompare(String(b.word || ''));
-  });
+  function sortOverdue(arr) {
+    return arr.slice().sort(function (a, b) {
+      if (a.nextReview !== b.nextReview) return a.nextReview - b.nextReview;
+      return String(a.word || '').localeCompare(String(b.word || ''));
+    });
+  }
+  inProgress = sortOverdue(inProgress);
+  brandNew = sortOverdue(brandNew);
 
-  // Parallel slot simulation: active entries carry an absolute doneAt day.
-  var active = inProgress.map(function (w) {
+  // Parallel slot simulation matching the sticky learning set: at most `cap`
+  // immature words start at once (most-overdue in-progress first); the rest wait.
+  var starters = cap > 0 ? inProgress.slice(0, cap) : inProgress.slice();
+  var paused = cap > 0 ? inProgress.slice(cap) : [];
+  var active = starters.map(function (w) {
     return { doneAt: daysToMature(w.interval, w.easeFactor) };
   });
-  var queue = brandNew.map(function (w) {
+  var queue = paused.concat(brandNew).map(function (w) {
     return daysToMature(w.interval, w.easeFactor);
   });
   var time = 0;
