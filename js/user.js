@@ -50,6 +50,12 @@ window.selectUser = function (name) {
   words.forEach(w => {
     if (!w.easeFactor) { w.easeFactor = 2.5; w.interval = 0; w.nextReview = daysFromNow(0); }
   });
+  // Drop any in-memory session from the previous profile so Review cannot briefly
+  // show another user's pool before startSession rebuilds.
+  session = [];
+  sessionIdx = 0;
+  flipped = false;
+  correctAnswersInSession = 0;
   document.getElementById('user-screen').style.display = 'none';
   document.getElementById('main-app').style.display = 'block';
   document.getElementById('current-user-label').textContent = '👤 ' + name;

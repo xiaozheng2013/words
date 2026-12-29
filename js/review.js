@@ -39,20 +39,59 @@ function persistSessionSnapshot(openEditor) {
   });
 }
 
-// Rebuilds the in-memory session from a snapshot. Returns false when none of the
-// snapshotted words exist anymore (e.g. they were deleted) — caller falls back to Stats.
+// Rebuilds the in-memory session from a snapshot.
+// Keeps the snapshotted order/position when possible, but drops any cards that are
+// no longer eligible under the current learning-set rules — so a stale fat snapshot
+// cannot reopen as 1/89 after a cap fix or user switch.
 window.restoreSessionSnapshot = function (snap) {
-  var pool = [];
-  (snap.words || []).forEach(function (ws) {
-    for (var i = 0; i < words.length; i++) {
-      if (words[i].word === ws) { pool.push(words[i]); break; }
-    }
-  });
-  if (!pool.length) return false;
-  session = pool;
-  sessionIdx = Math.min(snap.idx || 0, pool.length);
   reviewMode = snap.mode === 'writing' ? 'writing' : 'flashcard';
   updateModeToggle();
+
+  var cap = getSessionCap();
+  var learning = buildLearningSet(words, cap);
+  var learningByName = {};
+  learning.forEach(function (w) { learningByName[w.word] = w; });
+  var learningDueExists = learning.some(function (w) { return w.nextReview <= today(); });
+  var reviewAll = (snap.words || []).some(function (ws) {
+    var lw = learningByName[ws];
+    return !!(lw && lw.nextReview > today());
+  });
+
+  var byName = {};
+  words.forEach(function (w) { byName[w.word] = w; });
+  var pool = [];
+  var seen = {};
+  (snap.words || []).forEach(function (ws) {
+    if (seen[ws]) return;
+    var w = byName[ws];
+    if (!w) return;
+    if (reviewAll) {
+      if (!learningByName[ws]) return;
+    } else if (learningDueExists) {
+      if (!learningByName[ws] || w.nextReview > today()) return;
+    } else {
+      if ((w.interval || 0) < 21 || w.nextReview > today()) return;
+    }
+    pool.push(w);
+    seen[ws] = true;
+  });
+
+  if (!reviewAll && !learningDueExists && cap > 0 && pool.length > cap) {
+    pool = pool.slice(0, cap);
+  }
+  if (!pool.length) {
+    pool = buildSessionPool(reviewAll);
+    if (!pool.length) return false;
+  }
+
+  session = pool;
+  sessionIdx = Math.min(snap.idx || 0, pool.length);
+  var target = (snap.words || [])[snap.idx || 0];
+  if (target) {
+    for (var j = 0; j < pool.length; j++) {
+      if (pool[j].word === target) { sessionIdx = j; break; }
+    }
+  }
   showCard();
   if (reviewMode === 'flashcard' && snap.flipped && sessionIdx < session.length) {
     flipCard();
@@ -147,28 +186,47 @@ window.waitingNewCount = function () {
   }).length;
 };
 
-// Cards eligible for a session: the learning set plus any mature words.
-// Due mode keeps only nextReview <= today; Review All includes the whole eligible set.
-// Order: most-overdue first, then shuffled so the session order still varies.
+// Builds one session pool.
+// - Due mode prefers the sticky learning set (so a cap of 10 really shows 1/10).
+//   Mature due cards are NOT mixed in alongside — that is what made long-time users
+//   still see 1/89 after the learning-set fix. When the learning set is caught up
+//   for today, Restart serves mature due cards in batches of `cap`.
+// - Review All practices the sticky learning set only (not every mature word).
+function shufflePool(pool) {
+  pool.sort(function (a, b) { return a.nextReview - b.nextReview; });
+  return pool.sort(function () { return Math.random() - 0.5; });
+}
+
 window.buildSessionPool = function (all) {
   var cap = getSessionCap();
   var learning = buildLearningSet(words, cap);
-  var mature = words.filter(function (w) { return (w.interval || 0) >= 21; });
-  var eligible = learning.concat(mature);
-  var pool = all ? eligible : eligible.filter(function (w) { return w.nextReview <= today(); });
-  pool.sort(function (a, b) { return a.nextReview - b.nextReview; });
-  return pool.sort(function () { return Math.random() - 0.5; });
+  if (all) return shufflePool([].concat(learning));
+
+  var learningDue = learning.filter(function (w) { return w.nextReview <= today(); });
+  if (learningDue.length) return shufflePool(learningDue);
+
+  var matureDue = words.filter(function (w) {
+    return (w.interval || 0) >= 21 && w.nextReview <= today();
+  });
+  matureDue.sort(function (a, b) { return a.nextReview - b.nextReview; });
+  if (cap > 0) matureDue = matureDue.slice(0, cap);
+  return shufflePool(matureDue);
 };
 
-// Actionable due cards not yet rated in this session (learning set + mature only).
-// Brand-new words still waiting for a free slot are counted separately via waitingNewCount.
+// Actionable due cards not yet rated in this session.
+// While the learning set still has due cards, only those count. Otherwise the
+// mature-due backlog counts (served in capped batches). Parked immature words
+// are reported separately via waitingNewCount.
 window.remainingDueCount = function () {
   var cap = getSessionCap();
   var learning = buildLearningSet(words, cap);
-  var mature = words.filter(function (w) { return (w.interval || 0) >= 21; });
-  var due = learning.concat(mature).filter(function (w) { return w.nextReview <= today(); }).length;
+  var learningDue = learning.filter(function (w) { return w.nextReview <= today(); }).length;
   var pendingInBatch = Math.max(0, session.length - sessionIdx);
-  return due - pendingInBatch;
+  if (learningDue > 0) return learningDue - pendingInBatch;
+  var matureDue = words.filter(function (w) {
+    return (w.interval || 0) >= 21 && w.nextReview <= today();
+  }).length;
+  return matureDue - pendingInBatch;
 };
 
 window.startSession = function (all) {

@@ -2,6 +2,17 @@
 
 ---
 
+## v1.9.2 — Cap Holds for Every Profile
+
+### Summary
+Fixes the case where the learning-set cap worked for one profile but other profiles still opened huge sessions like `1 / 89`. Mature due cards no longer pile into the learning session, and a stale saved session cannot reopen past the cap after switching users or reloading.
+
+### New Features
+- **Learning sessions stay at N** — Review shows the sticky learning set only. Mature reviews wait until that set is caught up for the day, then arrive in capped Restart batches.
+- **Safe resume after user switch** — restoring a same-day session always re-applies the current user's learning-set rules, so an old oversized snapshot cannot come back.
+
+---
+
 ## v1.9.1 — Sticky Cap Really Caps at N
 
 ### Summary

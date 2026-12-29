@@ -159,11 +159,17 @@ function buildLearningSet(words, cap, savedNames) {
 
 function buildSessionPool(words, all, cap, savedNames) {
   const learning = buildLearningSet(words, cap, savedNames);
-  const mature = words.filter((w) => (w.interval || 0) >= 21);
-  const eligible = learning.concat(mature);
-  const pool = all ? eligible : eligible.filter((w) => w.nextReview <= today());
-  pool.sort((a, b) => a.nextReview - b.nextReview);
-  return pool;
+  if (all) return learning.slice().sort((a, b) => a.nextReview - b.nextReview);
+  const learningDue = learning.filter((w) => w.nextReview <= today());
+  if (learningDue.length) {
+    return learningDue.slice().sort((a, b) => a.nextReview - b.nextReview);
+  }
+  let matureDue = words.filter(
+    (w) => (w.interval || 0) >= 21 && w.nextReview <= today()
+  );
+  matureDue.sort((a, b) => a.nextReview - b.nextReview);
+  if (cap > 0) matureDue = matureDue.slice(0, cap);
+  return matureDue;
 }
 
 let passed = 0;
@@ -352,7 +358,7 @@ runProperty('Property 6: cap 0 (no cap) admits every due immature word', () => {
   );
 });
 
-runProperty('Property 6: mature due words appear even when the learning set is full', () => {
+runProperty('Property 6: mature due words wait while the learning set still has due cards', () => {
   fc.assert(
     fc.property(fc.integer({ min: 1, max: 10 }), (cap) => {
       const words = [];
@@ -382,11 +388,90 @@ runProperty('Property 6: mature due words appear even when the learning set is f
       });
       const batch = buildSessionPool(words, false, cap);
       const names = batch.map((w) => w.word);
-      if (!names.includes('mature1')) {
-        throw new Error('mature due word was excluded while learning set was full');
+      if (names.includes('mature1')) {
+        throw new Error('mature due word mixed into an active learning session');
       }
       if (names.includes('blocked')) {
         throw new Error('waiting brand-new word leaked into the session');
+      }
+      if (batch.length !== cap) {
+        throw new Error(`expected learning session of ${cap}, got ${batch.length}`);
+      }
+    }),
+    { numRuns: 50 }
+  );
+});
+
+runProperty('Property 6: mature due cards are served in capped batches after learning is caught up', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 1, max: 10 }), fc.integer({ min: 1, max: 40 }), (cap, extra) => {
+      const words = [];
+      for (let i = 0; i < cap; i++) {
+        words.push({
+          word: 'ip' + i,
+          def: '',
+          interval: 5,
+          easeFactor: 2.5,
+          nextReview: today() + 86400000
+        });
+      }
+      for (let i = 0; i < cap + extra; i++) {
+        words.push({
+          word: 'mat' + i,
+          def: '',
+          interval: 30,
+          easeFactor: 2.5,
+          nextReview: today() - i * 86400000,
+          known: true
+        });
+      }
+      const batch = buildSessionPool(words, false, cap);
+      if (batch.length !== cap) {
+        throw new Error(`expected mature batch of ${cap}, got ${batch.length}`);
+      }
+      if (batch.some((w) => (w.interval || 0) < 21)) {
+        throw new Error('learning-set card leaked into a mature-only batch');
+      }
+    }),
+    { numRuns: 50 }
+  );
+});
+
+runProperty('Property 6: each user roster resolves independently under the same cap', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 1, max: 8 }), (cap) => {
+      const makeUserWords = (prefix, n) => {
+        const list = [];
+        for (let i = 0; i < n; i++) {
+          list.push({
+            word: prefix + i,
+            def: '',
+            interval: 4,
+            easeFactor: 2.5,
+            nextReview: today() - i * 86400000
+          });
+        }
+        for (let i = 0; i < 20; i++) {
+          list.push({
+            word: prefix + 'm' + i,
+            def: '',
+            interval: 30,
+            easeFactor: 2.5,
+            nextReview: today(),
+            known: true
+          });
+        }
+        return list;
+      };
+      const alice = makeUserWords('a', 40);
+      const bob = makeUserWords('b', 55);
+      const aliceBatch = buildSessionPool(alice, false, cap);
+      const bobBatch = buildSessionPool(bob, false, cap);
+      if (aliceBatch.length !== cap || bobBatch.length !== cap) {
+        throw new Error(`expected both users capped at ${cap}, got ${aliceBatch.length}/${bobBatch.length}`);
+      }
+      if (aliceBatch.some((w) => w.word[0] === 'b') || bobBatch.some((w) => w.word[0] === 'a')) {
+        throw new Error('user word lists leaked across roster resolution');
       }
     }),
     { numRuns: 50 }

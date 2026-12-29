@@ -2,6 +2,12 @@
 
 ---
 
+## [2026-12-28] Cap worked for one profile but other users still saw huge sessions
+
+**File(s) affected:** `js/review.js`, `js/user.js`, `tests/test_cap.html`, `tests/pbt/cap.test.mjs`
+**Description:** After the sticky learning-set fix, the first profile correctly showed `1 / 10`, but other profiles with long histories still opened sessions like `1 / 89`. Two causes: (1) mature due cards were mixed into the learning session uncapped, so experienced users dwarfed the cap; (2) same-day `wm_session_<user>` snapshots from before the fix could restore the fat pool on resume, and switching users left the previous in-memory session around until Review rebuilt.
+**Fix:** Due Review serves only the sticky learning set; mature due cards are deferred to capped Restart batches after the learning set is caught up. `restoreSessionSnapshot` always rebuilds through `buildSessionPool`. `selectUser` clears in-memory session state. Added a multi-user regression covering Bob with many mature cards plus a stale fat snapshot.
+
 ## [2026-12-28] Cap of 10 still opened sessions like 1/89 when many words were in progress
 
 **File(s) affected:** `js/review.js`, `js/storage.js`, `js/sm2.js`, `js/stats.js`, `js/user.js`, `tests/test_cap.html`, `tests/pbt/cap.test.mjs`

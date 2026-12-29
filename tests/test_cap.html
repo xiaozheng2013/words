@@ -105,12 +105,11 @@
       assert('Mastery admits the next most-overdue brand-new word', afterMaster.indexOf('due6') !== -1);
       assert('Learning set size stays at the cap after unlock', win.session.length === 5);
 
-      // --- Review All respects the learning set (no waiting brand-new words) ---
-      // Learning set (5) + the matured due11 (even though its nextReview is in the future).
+      // --- Review All practices the sticky learning set only (not every mature word) ---
       win.startSession(true);
-      assert('Review All includes learning set plus mature words', win.session.length === 6);
-      assert('Review All includes the mature word regardless of due date',
-        win.session.some(w => w.word === 'due11'));
+      assert('Review All stays within the sticky learning set', win.session.length === 5);
+      assert('Review All does not pull mature words into the learning session',
+        win.session.every(w => w.word !== 'due11'));
       assert('Review All has no duplicate words', new Set(win.session.map(w => w.word)).size === win.session.length);
       assert('Review All does not pull waiting brand-new words', win.session.every(w => w.word !== 'due0'));
 
@@ -226,6 +225,37 @@
       win.startSession();
       assert('After reviewing, parked in-progress words stay parked the same day',
         win.session.length === 0 && win.waitingNewCount() === 125);
+
+      // --- Regression: mature due backlog must not inflate another user's 1/10 session ---
+      win.localStorage.setItem('wm_users', JSON.stringify(['Alice', 'Bob']));
+      win.localStorage.removeItem('wm_learning_Bob');
+      const bobWords = [];
+      for (let i = 0; i < 15; i++) bobWords.push(makeWord('bip' + i, 4, today - i * DAY));
+      for (let i = 0; i < 80; i++) bobWords.push(makeWord('bmat' + i, 30, today - (i % 10) * DAY));
+      for (let i = 0; i < 30; i++) bobWords.push(makeWord('bnew' + i, 0, today));
+      win.localStorage.setItem('wm_words_Bob', JSON.stringify(bobWords));
+      win.localStorage.setItem('wm_cap_Bob', '10');
+      // Stale fat snapshot from before the fix must not reopen as 1/89 on resume.
+      win.localStorage.setItem('wm_session_Bob', JSON.stringify({
+        day: today,
+        mode: 'flashcard',
+        idx: 0,
+        flipped: false,
+        editing: false,
+        words: bobWords.map(w => w.word)
+      }));
+      win.selectUser('Bob');
+      assert('Bob\'s cap is isolated at 10', win.getSessionCap() === 10);
+      assert('Selecting Bob clears any in-memory Alice session', win.session.length === 0);
+      const restored = win.restoreSessionSnapshot(JSON.parse(win.localStorage.getItem('wm_session_Bob')));
+      assert('Stale fat snapshot restores through the learning-set pool', restored === true);
+      assert('Restored Bob session is capped at 10, not 89+', win.session.length === 10);
+      win.startSession();
+      assert('Bob review session is 1/10 despite many mature due cards', win.session.length === 10);
+      assert('Bob progress text stays at 10 with waiting',
+        /^1 \/ 10 · \d+ waiting$/.test(doc.getElementById('progress-text').textContent.trim()));
+      assert('Bob session contains no mature cards while learning is due',
+        win.session.every(w => (w.interval || 0) < 21));
     });
   </script>
 </body>
